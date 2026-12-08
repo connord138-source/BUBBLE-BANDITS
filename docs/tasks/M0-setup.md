@@ -109,7 +109,7 @@ These gate under-16 access later. None of them block M1.
 - [x] A file saved in each of the three folders appears in Studio
 - [x] Claude Code reads the open place through the MCP without changing it
 - [x] Tripo tools respond; textured model price recorded
-- [ ] First commit pushed, no place file in git
+- [x] First commit pushed, no place file in git
 
 ## Verified / Not verified
 
@@ -145,3 +145,5 @@ These gate under-16 access later. None of them block M1.
   was dropped from the M0 exit gate for this reason.
 - Not verified: the account's plan tier and credit balance, so whether a given
   model version is available to this account and affordable.
+- Step 2.5 (verified): the M0 commit merged to `main` as PR #1 (`0531b66`).
+  `git ls-files` lists no `*.rbxl`/`*.rbxlx` file; the place file is ignored.
