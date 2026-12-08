@@ -33,8 +33,12 @@ Studio's Script Sync beta mirrors these three folders into the open place:
 | `StarterPlayerScripts/` | StarterPlayer.StarterPlayerScripts | Client controllers, UI built in code |
 
 - Edit Luau as files in these folders. Never edit synced scripts through the MCP.
-- Server scripts end in `.server.luau`. Confirm the client and module suffixes
-  during M0 before relying on them.
+- File suffixes (verified in M0 step 2.3):
+  - `name.server.luau` → Script, RunContext Server. Use in `ServerScriptService/`.
+  - `name.local.luau` → LocalScript. Use in `StarterPlayerScripts/`.
+  - `name.luau` → ModuleScript. Use for shared and service modules.
+  - Never put `name.client.luau` (Script, RunContext Client) in
+    `StarterPlayerScripts/`: the original and the per-player copy both run.
 - Script Sync does not reach StarterGui or StarterPack. Build UI in code under
   `StarterPlayerScripts/` so it stays in git.
 - The place file (`*.rbxlx`) is not in git. Anything that must survive lives in
