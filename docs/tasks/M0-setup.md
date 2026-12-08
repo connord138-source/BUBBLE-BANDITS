@@ -106,15 +106,42 @@ These gate under-16 access later. None of them block M1.
 
 ## Exit gate
 
-- [ ] A file saved in each of the three folders appears in Studio
-- [ ] Claude Code reads the open place through the MCP without changing it
-- [ ] Tripo tools respond; current credit prices recorded
+- [x] A file saved in each of the three folders appears in Studio
+- [x] Claude Code reads the open place through the MCP without changing it
+- [x] Tripo tools respond; textured model price recorded
 - [ ] First commit pushed, no place file in git
 
 ## Verified / Not verified
 
 (Claude Code fills this in.)
 
-- Script Sync suffixes: client = ?, module = ?
-- Tripo price, textured model: ? credits
-- Tripo price, icon: ? credits
+- Script Sync suffixes: client = `.local.luau` (LocalScript), module = `.luau`
+  (ModuleScript). Server = `.server.luau`.
+- Step 2.3 (verified): all three folders sync as `SyncedAsRoot`. The test scripts
+  showed up as `SyncedAsDescendant` with the right classes. Playtest output came
+  from the server script, the client script (printed once) and the shared module
+  required from both. Deleting the files on disk removed the scripts in Studio.
+- Step 2.4 (verified, Dec 8, 2026): Tripo MCP connected over OAuth.
+  `tripo_list_model_assets` and `tripo_list_model_tasks` (page_size 2) both
+  succeeded and returned empty lists. Nothing was generated.
+- Tripo prices come from the Skill's credit rules (Skill release 0.1.9,
+  `references/credit-rules.md`). They are reference estimates, not a live quote:
+  the MCP cannot read the account's balance, plan tier or actual charge.
+- Tripo price, textured model (text-to-3D, 2K texture, no other add-ons):
+  - HD v3.5 (`v3.5-20261108`): 30 base + 10 texture = **40 credits**
+  - HD v2.5 / v3.0 / v3.1: 15 base + 10 texture = **25 credits**
+  - Smart Mesh P1 (Nexus v1): 35 base + 10 texture = **45 credits**
+  - Smart Mesh P2 (Nexus v2): 100 base + 10 texture = **110 credits**, paid plans only
+  - Add-ons: 4K texture +10, 8K texture +20, PBR +5, HD quads +5,
+    HD detailed geometry +15.
+- Tripo price, icon: **not available**. The Tripo Studio MCP has no
+  text-to-image tool (its image tools only make multiviews, upscale or split an
+  existing image), and the credit rules have no text-to-image row. A missing row
+  does not mean free.
+- Open question (GDD conflict): `docs/GDD.md` (2D assets table) plans 25 assets
+  as "Tripo text-to-image": 11 pass and product icons, 6 currency and stat
+  icons, 8 duel emotes. The MCP cannot make them. Pick a new source and update
+  the GDD in its own pull request before the first icon task. The icon price
+  was dropped from the M0 exit gate for this reason.
+- Not verified: the account's plan tier and credit balance, so whether a given
+  model version is available to this account and affordable.
