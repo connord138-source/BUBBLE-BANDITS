@@ -1,0 +1,82 @@
+--!strict
+-- Graybox world layout: sizes, positions and placeholder colours, in studs.
+-- First-pass values; GrayboxBuilder and CritterPlaceholder read their numbers
+-- only from here. The ground's top face is at y = 0 and the Meadow is centred
+-- on the origin. Plot-local positions use the plot's own frame: z runs from
+-- the front edge (negative, facing the Meadow) to the back edge (positive),
+-- and x runs side to side.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local BaseDefs = require(ReplicatedStorage.Shared.BaseDefs)
+
+export type MutationLook = { material: Enum.Material, color: Color3? }
+
+local PEDESTAL_COLUMNS = 6
+local PEDESTAL_ROWS = math.ceil(BaseDefs.PEDESTAL_CAP / PEDESTAL_COLUMNS)
+
+return table.freeze({
+	FOLDER_NAME = "World",
+
+	-- Parts the Studio Baseplate template leaves in Workspace. The builder
+	-- removes them at server start so they cannot overlap the built world.
+	TEMPLATE_LEFTOVERS = table.freeze({ "Baseplate", "SpawnLocation" }),
+
+	GROUND_SIZE = 440, -- square, centred on the origin
+	GROUND_THICKNESS = 4,
+
+	-- Wilds: the Meadow is a flat disc in the centre.
+	MEADOW_RADIUS = 90,
+	MEADOW_THICKNESS = 0.4,
+
+	-- Spawn area: a round pad in the middle of the Meadow, so the first catch is close.
+	SPAWN_RADIUS = 10,
+	SPAWN_HEIGHT = 1,
+
+	-- Base plots in a ring around the Meadow.
+	PLOT_COUNT = 8,
+	PLOT_RING_RADIUS = 145, -- origin to plot centre
+	PLOT_SIZE = 64, -- square
+	PLOT_THICKNESS = 0.4,
+
+	-- Pedestals: every slot up to the cap is built; PlotService marks the ones
+	-- the owner has unlocked. Numbered row by row, front row first.
+	PEDESTAL_COLUMNS = PEDESTAL_COLUMNS,
+	PEDESTAL_ROWS = PEDESTAL_ROWS,
+	PEDESTAL_SPACING = 8,
+	PEDESTAL_FRONT_ROW_Z = -10,
+	PEDESTAL_DIAMETER = 4,
+	PEDESTAL_HEIGHT = 1.5,
+	PEDESTAL_LOCKED_TRANSPARENCY = 0.6,
+
+	VAULT_SIZE = Vector3.new(12, 8, 6),
+	VAULT_Z = 25, -- centre, near the back edge
+
+	COLLECT_PAD_SIZE = Vector3.new(8, 0.4, 8),
+	COLLECT_PAD_Z = -23, -- near the front edge
+
+	SIGN_SIZE = Vector3.new(12, 5, 0.6),
+	SIGN_X = -20,
+	SIGN_Z = -30,
+	SIGN_POST_HEIGHT = 3, -- gap between the plot floor and the bottom of the sign
+
+	COLORS = table.freeze({
+		Ground = Color3.fromRGB(120, 160, 95),
+		Meadow = Color3.fromRGB(150, 205, 110),
+		Spawn = Color3.fromRGB(240, 235, 210),
+		PlotFloor = Color3.fromRGB(205, 195, 170),
+		Pedestal = Color3.fromRGB(235, 235, 240),
+		PedestalLocked = Color3.fromRGB(150, 150, 160),
+		Vault = Color3.fromRGB(90, 110, 150),
+		CollectPad = Color3.fromRGB(255, 205, 70),
+		Sign = Color3.fromRGB(110, 80, 55),
+		SignText = Color3.fromRGB(255, 255, 255),
+	}),
+
+	-- Placeholder look for mutated critters until Tripo models land (M3).
+	MUTATION_LOOK = table.freeze({
+		Shiny = table.freeze({ material = Enum.Material.Neon }),
+		Golden = table.freeze({ material = Enum.Material.Metal, color = Color3.fromRGB(255, 200, 40) }),
+		Rainbow = table.freeze({ material = Enum.Material.ForceField }),
+	}) :: { [string]: MutationLook },
+})

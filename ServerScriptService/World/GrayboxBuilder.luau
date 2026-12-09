@@ -1,0 +1,247 @@
+--!strict
+-- Builds the graybox world from basic parts at server start. Nothing is
+-- hand-placed, so the world lives in git.
+--
+-- Game logic finds everything by name. Final models can replace any
+-- placeholder part as long as they keep the same names and attachments:
+--
+--   Workspace.World
+--     Ground
+--     Wilds.Meadow.Floor                     zone floor, attribute ZoneId; critters roam on it
+--     SpawnArea.SpawnLocation                where players appear
+--     Plots.Plot<n>                          Model; attributes PlotIndex, OwnerUserId (0 = free)
+--       Floor
+--       Pedestals.Pedestal<i>                attributes Index, Unlocked; i = 1..PEDESTAL_CAP
+--         CritterPoint                       Attachment: a displayed critter stands here
+--       Vault
+--         VaultPoint                         Attachment: front of the Vault, for interaction
+--       CollectPad                           players touch it to collect coins
+--       Sign.OwnerGui.OwnerLabel             TextLabel showing the owner's name
+--       Critters                             Folder: the owner's displayed critter models
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local BaseDefs = require(ReplicatedStorage.Shared.BaseDefs)
+local GrayboxLayout = require(script.Parent.GrayboxLayout)
+
+local GrayboxBuilder = {}
+
+local COLORS = GrayboxLayout.COLORS
+local UPRIGHT_CYLINDER = CFrame.Angles(0, 0, math.rad(90)) -- a Cylinder's axis is its X axis
+
+local function makePart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = color
+	part.Material = Enum.Material.SmoothPlastic
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Anchored = true
+	part.Parent = parent
+	return part
+end
+
+-- A flat upright cylinder (disc) centred at `center`.
+local function makeDisc(name: string, radius: number, thickness: number, center: CFrame, color: Color3, parent: Instance): Part
+	local disc = makePart(name, Vector3.new(thickness, radius * 2, radius * 2), center * UPRIGHT_CYLINDER, color, parent)
+	disc.Shape = Enum.PartType.Cylinder
+	return disc
+end
+
+local function makePoint(name: string, part: BasePart, worldCFrame: CFrame): Attachment
+	local attachment = Instance.new("Attachment")
+	attachment.Name = name
+	attachment.Parent = part
+	attachment.WorldCFrame = worldCFrame
+	return attachment
+end
+
+-- Shows a pedestal as unlocked (solid) or locked (faded). Used by PlotService too.
+function GrayboxBuilder.setPedestalUnlocked(pedestal: BasePart, unlocked: boolean)
+	pedestal:SetAttribute("Unlocked", unlocked)
+	pedestal.Color = if unlocked then COLORS.Pedestal else COLORS.PedestalLocked
+	pedestal.Transparency = if unlocked then 0 else GrayboxLayout.PEDESTAL_LOCKED_TRANSPARENCY
+end
+
+-- Plot n sits on the ring, facing the Meadow.
+function GrayboxBuilder.plotCFrame(index: number): CFrame
+	local angle = (index - 1) / GrayboxLayout.PLOT_COUNT * math.pi * 2
+	local position = Vector3.new(math.cos(angle), 0, math.sin(angle)) * GrayboxLayout.PLOT_RING_RADIUS
+	return CFrame.lookAt(position, Vector3.zero)
+end
+
+local function buildPlot(index: number, parent: Instance)
+	local origin = GrayboxBuilder.plotCFrame(index)
+	local floorTop = GrayboxLayout.PLOT_THICKNESS
+
+	local plot = Instance.new("Model")
+	plot.Name = "Plot" .. index
+	plot:SetAttribute("PlotIndex", index)
+	plot:SetAttribute("OwnerUserId", 0)
+
+	local floor = makePart(
+		"Floor",
+		Vector3.new(GrayboxLayout.PLOT_SIZE, GrayboxLayout.PLOT_THICKNESS, GrayboxLayout.PLOT_SIZE),
+		origin * CFrame.new(0, floorTop / 2, 0),
+		COLORS.PlotFloor,
+		plot
+	)
+	plot.PrimaryPart = floor
+
+	-- Pedestals, numbered row by row from the front.
+	local pedestals = Instance.new("Folder")
+	pedestals.Name = "Pedestals"
+	pedestals.Parent = plot
+	local columns = GrayboxLayout.PEDESTAL_COLUMNS
+	local spacing = GrayboxLayout.PEDESTAL_SPACING
+	local height = GrayboxLayout.PEDESTAL_HEIGHT
+	local firstX = -(columns - 1) * spacing / 2
+	for i = 1, BaseDefs.PEDESTAL_CAP do
+		local row = (i - 1) // columns
+		local column = (i - 1) % columns
+		local x = firstX + column * spacing
+		local z = GrayboxLayout.PEDESTAL_FRONT_ROW_Z + row * spacing
+		local pedestal = makeDisc(
+			"Pedestal" .. i,
+			GrayboxLayout.PEDESTAL_DIAMETER / 2,
+			height,
+			origin * CFrame.new(x, floorTop + height / 2, z),
+			COLORS.Pedestal,
+			pedestals
+		)
+		pedestal:SetAttribute("Index", i)
+		makePoint("CritterPoint", pedestal, origin * CFrame.new(x, floorTop + height, z))
+		GrayboxBuilder.setPedestalUnlocked(pedestal, i <= BaseDefs.STARTING_PEDESTALS)
+	end
+
+	local vaultSize = GrayboxLayout.VAULT_SIZE
+	local vault = makePart(
+		"Vault",
+		vaultSize,
+		origin * CFrame.new(0, floorTop + vaultSize.Y / 2, GrayboxLayout.VAULT_Z),
+		COLORS.Vault,
+		plot
+	)
+	makePoint("VaultPoint", vault, origin * CFrame.new(0, floorTop, GrayboxLayout.VAULT_Z - vaultSize.Z / 2))
+
+	local padSize = GrayboxLayout.COLLECT_PAD_SIZE
+	local pad = makePart(
+		"CollectPad",
+		padSize,
+		origin * CFrame.new(0, floorTop + padSize.Y / 2, GrayboxLayout.COLLECT_PAD_Z),
+		COLORS.CollectPad,
+		plot
+	)
+	pad.Material = Enum.Material.Neon
+
+	local signSize = GrayboxLayout.SIGN_SIZE
+	local sign = makePart(
+		"Sign",
+		signSize,
+		origin
+			* CFrame.new(
+				GrayboxLayout.SIGN_X,
+				floorTop + GrayboxLayout.SIGN_POST_HEIGHT + signSize.Y / 2,
+				GrayboxLayout.SIGN_Z
+			),
+		COLORS.Sign,
+		plot
+	)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "OwnerGui"
+	gui.Face = Enum.NormalId.Front -- faces the Meadow
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.Parent = sign
+	local label = Instance.new("TextLabel")
+	label.Name = "OwnerLabel"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = COLORS.SignText
+	label.Text = ""
+	label.Parent = gui
+
+	local critters = Instance.new("Folder")
+	critters.Name = "Critters"
+	critters.Parent = plot
+
+	plot.WorldPivot = origin
+	plot.Parent = parent
+end
+
+-- Builds Workspace.World, replacing any earlier copy. Call once at server start.
+function GrayboxBuilder.build(): Folder
+	local existing = workspace:FindFirstChild(GrayboxLayout.FOLDER_NAME)
+	if existing then
+		existing:Destroy()
+	end
+	for _, name in GrayboxLayout.TEMPLATE_LEFTOVERS do
+		local leftover = workspace:FindFirstChild(name)
+		if leftover and leftover:IsA("BasePart") then
+			leftover:Destroy()
+		end
+	end
+
+	-- Built outside the DataModel and parented once at the end.
+	local world = Instance.new("Folder")
+	world.Name = GrayboxLayout.FOLDER_NAME
+
+	local groundSize = GrayboxLayout.GROUND_SIZE
+	local thickness = GrayboxLayout.GROUND_THICKNESS
+	makePart(
+		"Ground",
+		Vector3.new(groundSize, thickness, groundSize),
+		CFrame.new(0, -thickness / 2, 0),
+		COLORS.Ground,
+		world
+	)
+
+	local wilds = Instance.new("Folder")
+	wilds.Name = "Wilds"
+	wilds.Parent = world
+	local meadow = Instance.new("Model")
+	meadow.Name = "Meadow"
+	meadow.Parent = wilds
+	local meadowFloor = makeDisc(
+		"Floor",
+		GrayboxLayout.MEADOW_RADIUS,
+		GrayboxLayout.MEADOW_THICKNESS,
+		CFrame.new(0, GrayboxLayout.MEADOW_THICKNESS / 2, 0),
+		COLORS.Meadow,
+		meadow
+	)
+	meadowFloor:SetAttribute("ZoneId", "Meadow")
+	meadow.PrimaryPart = meadowFloor
+
+	local spawnArea = Instance.new("Model")
+	spawnArea.Name = "SpawnArea"
+	spawnArea.Parent = world
+	local spawnLocation = Instance.new("SpawnLocation")
+	spawnLocation.Name = "SpawnLocation"
+	spawnLocation.Shape = Enum.PartType.Cylinder
+	spawnLocation.Size = Vector3.new(GrayboxLayout.SPAWN_HEIGHT, GrayboxLayout.SPAWN_RADIUS * 2, GrayboxLayout.SPAWN_RADIUS * 2)
+	spawnLocation.CFrame = CFrame.new(0, GrayboxLayout.SPAWN_HEIGHT / 2, 0) * UPRIGHT_CYLINDER
+	spawnLocation.Color = COLORS.Spawn
+	spawnLocation.Material = Enum.Material.SmoothPlastic
+	spawnLocation.TopSurface = Enum.SurfaceType.Smooth
+	spawnLocation.Anchored = true
+	spawnLocation.Neutral = true
+	spawnLocation.Duration = 0 -- no spawn force field
+	spawnLocation.Parent = spawnArea
+
+	local plots = Instance.new("Folder")
+	plots.Name = "Plots"
+	plots.Parent = world
+	for index = 1, GrayboxLayout.PLOT_COUNT do
+		buildPlot(index, plots)
+	end
+
+	world.Parent = workspace
+	return world
+end
+
+return table.freeze(GrayboxBuilder)
