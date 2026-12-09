@@ -80,6 +80,11 @@ Strings.Notices = table.freeze({
 	TooFast = "Slow down a little",
 })
 
+Strings.Data = table.freeze({
+	-- Shown when a player is removed because their save could not be loaded.
+	LoadFailed = "We couldn't load your save. Please rejoin in a minute.",
+})
+
 -- Replaces each {key} in the template with tostring(values[key]).
 -- Unknown keys are left as written so missing values are easy to spot.
 function Strings.format(template: string, values: { [string]: any }): string
