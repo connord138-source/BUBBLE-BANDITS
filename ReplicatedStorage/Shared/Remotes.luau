@@ -1,10 +1,14 @@
 --!strict
--- Shared contract: every remote M1 uses, its payload type, and its rules.
+-- Shared contract: every remote, its payload type, and its rules.
 --
 -- Convention: each remote carries exactly one table payload.
 -- ToServer remotes are player intents. The server must run `validate` and
 -- enforce `rateLimit` (per player) before acting, and must never trust a client
 -- value for coins, timing or position. ToClient remotes report server state.
+--
+-- Times in payloads (startedAt, launchedAt, endsAt...) are
+-- workspace:GetServerTimeNow() seconds, so clients can compare them with their
+-- own synced clock.
 --
 -- Rate limits are first-pass tuning values.
 
@@ -12,13 +16,19 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local BaseDefs = require(script.Parent.BaseDefs)
+local DuelDefs = require(script.Parent.DuelDefs)
 local LauncherDefs = require(script.Parent.LauncherDefs)
 local ProfileSchema = require(script.Parent.ProfileSchema)
+local RaidDefs = require(script.Parent.RaidDefs)
 
 export type CritterRecord = ProfileSchema.CritterRecord
 export type LauncherLevels = ProfileSchema.LauncherLevels
 export type StatId = LauncherDefs.StatId
 export type ShotResult = "Perfect" | "Good" | "Miss"
+export type Side = DuelDefs.Side
+export type EndReason = DuelDefs.EndReason
+export type PointReason = DuelDefs.PointReason
+export type ShieldKind = RaidDefs.ShieldKind
 
 -- ToServer payloads (client intents) -------------------------------------
 
@@ -32,6 +42,13 @@ export type BuyLauncherLevelPayload = { stat: StatId }
 export type BuyPedestalPayload = {}
 -- Ask for a full ProfileSync, e.g. once the client UI has loaded.
 export type RequestSyncPayload = {}
+-- Tap a critter displayed on a rival's pedestal (its model's Uid attribute).
+-- The server finds the owner and runs every raid check.
+export type GrabCritterPayload = { uid: string }
+-- The defender accepts the defend prompt and duels in person.
+export type AcceptDefendPayload = { duelId: string }
+-- Tap to return the bubble. The server judges it from its own clock.
+export type ReturnBubblePayload = { duelId: string }
 
 -- ToClient payloads (server reports) -------------------------------------
 
@@ -48,6 +65,43 @@ export type ProfileSyncPayload = {
 export type CoinsChangedPayload = { coins: number }
 -- key is a path into Strings, e.g. "Notices.NotEnoughCoins"; values fill its placeholders.
 export type NoticePayload = { key: string, values: { [string]: string | number }? }
+-- To the defender: someone grabbed one of your critters. Accept before
+-- expiresAt to duel in person; otherwise the Guard Bot defends.
+export type DefendPromptPayload = { duelId: string, raiderUserId: number, record: CritterRecord, expiresAt: number }
+-- To both players. side is the receiving player's own side. guardBot is true
+-- when the bot defends. The first serve flies at startsAt (after the
+-- countdown); endsAt is the time cap.
+export type DuelStartedPayload = {
+	duelId: string,
+	side: Side,
+	raiderUserId: number,
+	defenderUserId: number,
+	guardBot: boolean,
+	record: CritterRecord,
+	arenaSlot: number,
+	startsAt: number,
+	endsAt: number,
+}
+-- To both players: the bubble is flying to `to`, arriving at arrivesAt.
+export type VolleyUpdatePayload = { duelId: string, to: Side, launchedAt: number, arrivesAt: number }
+export type PointScoredPayload = {
+	duelId: string,
+	scorer: Side,
+	reason: PointReason,
+	raiderPoints: number,
+	defenderPoints: number,
+}
+-- To both players. bounty is the coins the defender earned (0 if the raider won).
+export type DuelEndedPayload = {
+	duelId: string,
+	winner: Side,
+	reason: EndReason,
+	raiderPoints: number,
+	defenderPoints: number,
+	bounty: number,
+}
+-- To everyone: a base's shield changed. endsAt 0 means no shield; kind is nil then.
+export type ShieldChangedPayload = { userId: number, kind: ShieldKind?, endsAt: number }
 
 export type RemoteName =
 	"AimAtCritter"
@@ -56,12 +110,21 @@ export type RemoteName =
 	| "BuyLauncherLevel"
 	| "BuyPedestal"
 	| "RequestSync"
+	| "GrabCritter"
+	| "AcceptDefend"
+	| "ReturnBubble"
 	| "AimStarted"
 	| "ShotResult"
 	| "CritterCaught"
 	| "ProfileSync"
 	| "CoinsChanged"
 	| "Notice"
+	| "DefendPrompt"
+	| "DuelStarted"
+	| "VolleyUpdate"
+	| "PointScored"
+	| "DuelEnded"
+	| "ShieldChanged"
 
 export type Direction = "ToServer" | "ToClient"
 export type RateLimit = { count: number, window: number } -- at most `count` calls per `window` seconds per player
@@ -88,6 +151,10 @@ end
 
 local function hasSpawnId(payload: any): boolean
 	return isTable(payload) and isId(payload.spawnId)
+end
+
+local function hasDuelId(payload: any): boolean
+	return isTable(payload) and isId(payload.duelId)
 end
 
 local Definitions: { [RemoteName]: Definition } = {
@@ -125,12 +192,37 @@ local Definitions: { [RemoteName]: Definition } = {
 		rateLimit = { count = 1, window = 2 },
 		validate = isTable,
 	},
+	GrabCritter = {
+		direction = "ToServer",
+		rateLimit = { count = 2, window = 1 },
+		validate = function(payload: any): boolean
+			return isTable(payload) and isId(payload.uid)
+		end,
+	},
+	AcceptDefend = {
+		direction = "ToServer",
+		rateLimit = { count = 2, window = 1 },
+		validate = hasDuelId,
+	},
+	-- Generous enough for the fastest rally; an extra tap outside the window
+	-- already costs the tapper a point.
+	ReturnBubble = {
+		direction = "ToServer",
+		rateLimit = { count = 6, window = 1 },
+		validate = hasDuelId,
+	},
 	AimStarted = { direction = "ToClient" },
 	ShotResult = { direction = "ToClient" },
 	CritterCaught = { direction = "ToClient" },
 	ProfileSync = { direction = "ToClient" },
 	CoinsChanged = { direction = "ToClient" },
 	Notice = { direction = "ToClient" },
+	DefendPrompt = { direction = "ToClient" },
+	DuelStarted = { direction = "ToClient" },
+	VolleyUpdate = { direction = "ToClient" },
+	PointScored = { direction = "ToClient" },
+	DuelEnded = { direction = "ToClient" },
+	ShieldChanged = { direction = "ToClient" },
 }
 
 for name, def in Definitions do
