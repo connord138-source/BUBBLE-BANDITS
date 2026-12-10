@@ -16,6 +16,7 @@
 --       Vault
 --         VaultPoint                         Attachment: front of the Vault, for interaction
 --       CollectPad                           players touch it to collect coins
+--         PadGui.PadLabel                    TextLabel showing the owner's uncollected coins
 --       Sign.OwnerGui.OwnerLabel             TextLabel showing the owner's name
 --       Critters                             Folder: the owner's displayed critter models
 
@@ -135,6 +136,23 @@ local function buildPlot(index: number, parent: Instance)
 		plot
 	)
 	pad.Material = Enum.Material.Neon
+	local padGui = Instance.new("BillboardGui")
+	padGui.Name = "PadGui"
+	padGui.Size = GrayboxLayout.PAD_LABEL_SIZE
+	padGui.StudsOffset = Vector3.new(0, GrayboxLayout.PAD_LABEL_HEIGHT, 0)
+	padGui.MaxDistance = GrayboxLayout.PAD_LABEL_MAX_DISTANCE
+	padGui.Parent = pad
+	local padLabel = Instance.new("TextLabel")
+	padLabel.Name = "PadLabel"
+	padLabel.Size = UDim2.fromScale(1, 1)
+	padLabel.BackgroundTransparency = 1
+	padLabel.TextScaled = true
+	padLabel.Font = Enum.Font.FredokaOne
+	padLabel.TextColor3 = COLORS.PadText
+	padLabel.TextStrokeColor3 = COLORS.PadTextOutline
+	padLabel.TextStrokeTransparency = 0
+	padLabel.Text = ""
+	padLabel.Parent = padGui
 
 	local signSize = GrayboxLayout.SIGN_SIZE
 	local sign = makePart(

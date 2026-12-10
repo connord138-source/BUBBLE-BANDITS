@@ -12,6 +12,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local BaseDefs = require(ReplicatedStorage.Shared.BaseDefs)
 local CritterDefs = require(ReplicatedStorage.Shared.CritterDefs)
 local DataService = require(script.Parent.DataService)
+local RemoteGuard = require(script.Parent.RemoteGuard)
+local SyncService = require(script.Parent.SyncService)
 local CritterPlaceholder = require(ServerScriptService.World.CritterPlaceholder)
 local GrayboxBuilder = require(ServerScriptService.World.GrayboxBuilder)
 local GrayboxLayout = require(ServerScriptService.World.GrayboxLayout)
@@ -140,22 +142,6 @@ local function onPlayerRemoving(player: Player)
 	plot:SetAttribute("OwnerUserId", 0)
 end
 
--- Call once at server start, after GrayboxBuilder.build and DataService.start.
-function PlotService.start()
-	assert(plotsFolder == nil, "PlotService.start called twice")
-	local world = workspace:FindFirstChild(GrayboxLayout.FOLDER_NAME)
-	local plots = world and world:FindFirstChild("Plots")
-	assert(plots, "PlotService.start: build the world first")
-	plotsFolder = plots
-
-	Players.PlayerAdded:Connect(ensurePlot)
-	Players.PlayerRemoving:Connect(onPlayerRemoving)
-	for _, player in Players:GetPlayers() do
-		ensurePlot(player)
-	end
-	DataService.onProfileLoaded(onProfileLoaded)
-end
-
 -- The player's plot, or nil if they have none.
 function PlotService.getPlot(player: Player): Model?
 	return plotByPlayer[player]
@@ -197,6 +183,71 @@ function PlotService.refresh(player: Player)
 		setUnlockedPedestals(plot, profile.pedestalCount)
 		PlotService.placeCritters(plot, profile)
 	end
+end
+
+-- Moves an owned critter onto an empty unlocked pedestal, or into the Vault
+-- when `pedestal` is nil. Returns true if it moved, and the Strings path of a
+-- notice to show when it did not (nil when there is nothing to tell the player,
+-- e.g. an unknown uid or a move to where it already is).
+function PlotService.moveCritter(profile: DataService.Profile, uid: string, pedestal: number?): (boolean, string?)
+	local record = nil
+	for _, candidate in profile.critters do
+		if candidate.uid == uid then
+			record = candidate
+			break
+		end
+	end
+	if record == nil or record.pedestal == pedestal then
+		return false, nil
+	end
+	if pedestal == nil then
+		if PlotService.vaultCount(profile) >= BaseDefs.VAULT_SIZE then
+			return false, "Notices.VaultFull"
+		end
+	else
+		if pedestal < 1 or pedestal > profile.pedestalCount or pedestal ~= math.floor(pedestal) then
+			return false, nil
+		end
+		for _, other in profile.critters do
+			if other.pedestal == pedestal then
+				return false, "Notices.PedestalsFull"
+			end
+		end
+	end
+	record.pedestal = pedestal
+	return true, nil
+end
+
+local function onMoveCritter(player: Player, payload: { uid: string, pedestal: number? })
+	local profile = DataService.getProfile(player)
+	if profile == nil then
+		return
+	end
+	local moved, notice = PlotService.moveCritter(profile, payload.uid, payload.pedestal)
+	if notice then
+		RemoteGuard.notify(player, notice)
+	end
+	if moved then
+		PlotService.refresh(player)
+		SyncService.sync(player)
+	end
+end
+
+-- Call once at server start, after GrayboxBuilder.build, Remotes.init and DataService.start.
+function PlotService.start()
+	assert(plotsFolder == nil, "PlotService.start called twice")
+	local world = workspace:FindFirstChild(GrayboxLayout.FOLDER_NAME)
+	local plots = world and world:FindFirstChild("Plots")
+	assert(plots, "PlotService.start: build the world first")
+	plotsFolder = plots
+
+	Players.PlayerAdded:Connect(ensurePlot)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	for _, player in Players:GetPlayers() do
+		ensurePlot(player)
+	end
+	DataService.onProfileLoaded(onProfileLoaded)
+	RemoteGuard.connect("MoveCritter", onMoveCritter)
 end
 
 return table.freeze(PlotService)

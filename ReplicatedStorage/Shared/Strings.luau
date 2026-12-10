@@ -69,6 +69,10 @@ Strings.Hud = table.freeze({
 	BuyPedestal = "Buy pedestal",
 	Collect = "Collect",
 	OfflineEarnings = "You earned {coins} coins while away!",
+	PadCoins = "{coins} coins",
+	PedestalNumber = "Pedestal {index}",
+	PedestalCount = "{count} / {cap}",
+	NoCritters = "Catch critters in the Meadow!",
 })
 
 Strings.Notices = table.freeze({
@@ -96,6 +100,16 @@ function Strings.format(template: string, values: { [string]: any }): string
 		return tostring(value)
 	end)
 	return result
+end
+
+-- Whole number with thousands separators, e.g. 12345 -> "12,345".
+function Strings.formatCount(value: number): string
+	local digits = tostring(math.floor(math.abs(value)))
+	local grouped = string.reverse((string.gsub(string.reverse(digits), "(%d%d%d)", "%1,")))
+	if string.sub(grouped, 1, 1) == "," then
+		grouped = string.sub(grouped, 2)
+	end
+	return if value < 0 then "-" .. grouped else grouped
 end
 
 return table.freeze(Strings)

@@ -54,6 +54,9 @@ return table.freeze({
 
 	COLLECT_PAD_SIZE = Vector3.new(8, 0.4, 8),
 	COLLECT_PAD_Z = -23, -- near the front edge
+	PAD_LABEL_SIZE = UDim2.fromScale(8, 2), -- studs; floats above the pad
+	PAD_LABEL_HEIGHT = 7, -- studs above the pad's centre, clear of a standing character
+	PAD_LABEL_MAX_DISTANCE = 120, -- studs; hidden beyond this
 
 	SIGN_SIZE = Vector3.new(12, 5, 0.6),
 	SIGN_X = -20,
@@ -71,6 +74,8 @@ return table.freeze({
 		CollectPad = Color3.fromRGB(255, 205, 70),
 		Sign = Color3.fromRGB(110, 80, 55),
 		SignText = Color3.fromRGB(255, 255, 255),
+		PadText = Color3.fromRGB(255, 235, 120),
+		PadTextOutline = Color3.fromRGB(60, 45, 10),
 	}),
 
 	-- Placeholder look for mutated critters until Tripo models land (M3).

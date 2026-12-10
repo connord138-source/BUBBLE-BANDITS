@@ -27,6 +27,7 @@ local sessions: { [Player]: ProfileStore.Session } = {}
 local loading: { [Player]: true } = {}
 local leftWhileLoading: { [Player]: true } = {}
 local loadedCallbacks: { (Player, Profile) -> () } = {}
+local releasingCallbacks: { (Player, Profile) -> () } = {}
 local finalSavesRunning = 0
 
 local function keyFor(player: Player): string
@@ -59,6 +60,17 @@ local function chooseBackend(): ProfileStore.Backend
 			.. "Enable Studio Access to API Services."
 	)
 	return ProfileStore.memoryBackend()
+end
+
+-- Lets services write session-only state (e.g. uncollected coins) into the
+-- profile right before its final save. Callbacks must not yield.
+local function runReleasing(player: Player, session: ProfileStore.Session)
+	for _, callback in releasingCallbacks do
+		local ok, err = pcall(callback, player, session.profile)
+		if not ok then
+			warn(`[DataService] releasing callback failed for {session.key}: {err}`)
+		end
+	end
 end
 
 local function finalSave(session: ProfileStore.Session)
@@ -116,6 +128,7 @@ local function onPlayerRemoving(player: Player)
 	local session = sessions[player]
 	if session then
 		sessions[player] = nil
+		runReleasing(player, session)
 		finalSave(session)
 	elseif loading[player] then
 		leftWhileLoading[player] = true
@@ -125,6 +138,7 @@ end
 local function onClose()
 	for player, session in sessions do
 		sessions[player] = nil
+		runReleasing(player, session)
 		task.spawn(finalSave, session)
 	end
 	local deadline = os.clock() + DataConfig.SHUTDOWN_TIMEOUT
@@ -169,6 +183,12 @@ function DataService.onProfileLoaded(callback: (Player, Profile) -> ())
 	for player, session in sessions do
 		task.spawn(callback, player, session.profile)
 	end
+end
+
+-- Runs callback once for each loaded profile right before its final save (on
+-- leave or shutdown). The callback must not yield; changes it makes are saved.
+function DataService.onReleasing(callback: (Player, Profile) -> ())
+	table.insert(releasingCallbacks, callback)
 end
 
 -- Saves now instead of waiting for the next autosave, e.g. right after a steal.
