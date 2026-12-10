@@ -67,7 +67,7 @@ local function checkRange(player: Player, profile: DataService.Profile, critterP
 	if position == nil then
 		return false
 	end
-	if (position - critterPosition).Magnitude > stat(profile, "Range") + CaptureDefs.RANGE_TOLERANCE then
+	if not CaptureRules.inRange(position, critterPosition, stat(profile, "Range")) then
 		RemoteGuard.notify(player, "Capture.OutOfRange")
 		return false
 	end
@@ -84,7 +84,7 @@ local function checkRoom(player: Player, profile: DataService.Profile): boolean
 end
 
 local function isReloading(state: State, profile: DataService.Profile, time: number): boolean
-	return time - state.lastShotAt < stat(profile, "Reload")
+	return CaptureRules.isReloading(state.lastShotAt, stat(profile, "Reload"), time)
 end
 
 local function onAim(player: Player, payload: { spawnId: string })
@@ -151,8 +151,7 @@ local function onShoot(player: Player, payload: { spawnId: string })
 
 	-- Judge from the server clock, forgiving up to MAX_LAG_COMPENSATION of the
 	-- player's one-way latency as measured by the server.
-	local lag = math.clamp(player:GetNetworkPing() / 2, 0, CaptureDefs.MAX_LAG_COMPENSATION)
-	local progress = (time - aim.startedAt - lag) / CaptureDefs.RING_SECONDS
+	local progress = CaptureRules.shotProgress(aim.startedAt, time, player:GetNetworkPing())
 	local result = CaptureDefs.judge(progress, critter.sweetSpot)
 
 	local hitsLeft = state.hitsLeft[spawnId] or critter.hitsNeeded

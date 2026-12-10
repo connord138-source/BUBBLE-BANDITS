@@ -124,14 +124,76 @@ view and the console output. Record time to first catch.
 
 ## Exit gate
 
-- [ ] A 10-minute solo loop plays in Play mode with no console errors
-- [ ] Catch distribution test passes
-- [ ] Profile survives leave and rejoin
-- [ ] Time to first catch is under 60 seconds
-- [ ] Every remote is validated and rate-limited on the server
-- [ ] All M1 tests pass
+- [x] A 10-minute solo loop plays in Play mode with no console errors
+- [x] Catch distribution test passes
+- [x] Profile survives leave and rejoin
+- [x] Time to first catch is under 60 seconds
+- [x] Every remote is validated and rate-limited on the server
+- [x] All M1 tests pass
 
 ## Verified / Not verified
 
-(Claude Code fills this in after PR 6. Not expected to be verified in M1: real
-phones, two real players on one server, live DataStore load.)
+Filled in after PR 6 (Dec 9, 2026). Everything below ran in Studio Play mode
+on the published place, with Studio data store access on.
+
+### Verified
+
+- **Tests:** 50 of 50 pass (`RunTests` during Play). New in PR 6:
+  - 10,000 simulated catches (seed 20261209), using the server's own rolls:
+    Common 59.62% (60), Uncommon 25.07% (25), Rare 10.56% (10), Epic 3.93%,
+    Legendary 0.71%, Mythic 0.11%, Secret 0%. Mutations at Luck level 0:
+    Shiny 5.06% (5), Golden 1.10% (1), Rainbow 0.10% (0.1).
+  - Income: a known set of displayed critters earned 5,040 coins over a
+    simulated minute of uneven ticks (84 coins/s expected). Offline earnings
+    stop at exactly 2 hours.
+  - Capture validation: out-of-range shots at every Range level, shots
+    during reload at every Reload level, and shots outside the timing window
+    for every critter are rejected. A high ping cannot pull a late shot into
+    the window. Malformed aim and shoot payloads are dropped.
+- **10-minute loop:** 613 s of game time, no script errors. The console had
+  only a Roblox avatar asset warning (`rbxassetid://203785492`, not in this
+  repo) and the MCP's own camera-reset messages. In that session:
+  - 8 catches with real mouse clicks on the critter and the shoot tap
+    (2 Good, 6 Perfect, 1 Miss that made the critter flee and blocked
+    re-aiming). One was a Golden Pebble Pup and one a Rare Puddle Otter.
+  - Critters went to the first free pedestal; once all 10 were full, the
+    last catch went to the Vault.
+  - Coins collected at the pad (15,124 in one visit; the coin count rose by
+    exactly that).
+  - Bought Luck level 1 (200) and pedestal 10 (500) through the HUD.
+  - Stopped and restarted Play: all 11 critters, their pedestals and the
+    Vault, 10 pedestals, launcher levels and coins came back. Coins left on
+    the pad were saved, and the offline message showed on rejoin.
+- **Time to first catch: 26.4 s** of game time from server start (Good shot
+  on a Dandelamb). See the caveats below.
+- **Every remote is validated and rate-limited:** all 6 ToServer remotes
+  (AimAtCritter, Shoot, MoveCritter, BuyLauncherLevel, BuyPedestal,
+  RequestSync) are connected only through `RemoteGuard.connect`, which applies
+  the rate limit and payload check from `Remotes.Definitions`. Spamming a
+  remote from the client was cut off with one "Slow down a little" notice.
+
+### Not verified, and caveats
+
+- **The playtest profile was not fresh.** It already had 3 critters, about
+  43,000 coins, Range 1 and Reload 3 from earlier test sessions. Time to first
+  catch with a brand-new profile (Range 0, Reload 0) was not measured.
+- **The playtest was driven by Claude, not a person.** The character walked
+  with `Humanoid:MoveTo`, and a scripted camera kept the target critter at a
+  fixed screen point. Clicks were real mouse input through the UI. The
+  first-catch time is for a player who heads straight for the nearest critter.
+- Real phones and Studio's device emulator were not tested. At phone scale the
+  HUD row subtitles would render at about 10 px, which is probably too small
+  (M3 phone HUD pass).
+- Touch and gamepad input were not tested.
+- Two real players on one server were not tested (plots, two players racing
+  for one critter).
+- Live DataStore load was not tested.
+- The Studio script editor's strict type check was not run.
+- Server size is still 60 players in the place settings. It should be 8 to
+  match the 8 plots. Only Connor can change it, in Studio or on Creator Hub.
+
+### Found during the playtest, not fixed in M1
+
+- Standing still on the collect pad does not keep collecting: `Touched`
+  fires only on a new contact, so coins pile up again until the player steps
+  off and back on.
