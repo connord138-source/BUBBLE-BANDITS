@@ -73,6 +73,7 @@ Strings.Hud = table.freeze({
 	PedestalNumber = "Pedestal {index}",
 	PedestalCount = "{count} / {cap}",
 	NoCritters = "Catch critters in the Meadow!",
+	Shield = "Shield {time}",
 })
 
 Strings.Notices = table.freeze({
@@ -82,6 +83,36 @@ Strings.Notices = table.freeze({
 	VaultFull = "Your Vault is full",
 	MaxLevel = "Already at max level",
 	TooFast = "Slow down a little",
+	BaseShielded = "This base is shielded",
+	TooFarToGrab = "Get closer to grab it",
+	OwnerInDuel = "They're already in a duel",
+	AlreadyInDuel = "Finish your duel first",
+	NoRoomForCritter = "Make room in your Vault first",
+	ShieldEndedByRaid = "Your shield ended because you raided",
+})
+
+-- Raids and duels. Icons, colour and motion carry the meaning; these are the
+-- backup labels. Keep the tone friendly: the duel is a game of catch.
+Strings.Raid = table.freeze({
+	Defend = "Defend!",
+	Grabbed = "{name} grabbed your {critter}!",
+	GuardBotDefending = "Guard Bot is defending your {critter}",
+})
+
+Strings.Duel = table.freeze({
+	GetReady = "Get ready!",
+	Go = "Go!",
+	Tap = "Tap!",
+	You = "You",
+	GuardBot = "Guard Bot",
+	TimeUp = "Time!",
+	YouWon = "You won!",
+	NiceTry = "Nice try!",
+	CritterYours = "{critter} is yours!",
+	CritterStays = "{critter} stays home!",
+	CritterLeft = "{critter} went home with {name}",
+	Bounty = "+{coins} coins",
+	OpponentLeft = "Your opponent left",
 })
 
 Strings.Data = table.freeze({
@@ -110,6 +141,13 @@ function Strings.formatCount(value: number): string
 		grouped = string.sub(grouped, 2)
 	end
 	return if value < 0 then "-" .. grouped else grouped
+end
+
+-- Seconds as minutes and seconds, e.g. 125 -> "2:05". Rounds up, so a timer
+-- shows 0:00 only once it has run out.
+function Strings.formatClock(seconds: number): string
+	local whole = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", whole // 60, whole % 60)
 end
 
 return table.freeze(Strings)

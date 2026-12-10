@@ -33,10 +33,9 @@ export type Profile = {
 	pedestalCount: number,
 	lastSeen: number, -- unix seconds of the last save; 0 = never saved (no offline earnings)
 
-	-- Raid protection, read by RaidService in M2. Stored now so the schema does
-	-- not change next milestone. Unused in M1.
+	-- Raid protection, read by RaidService (M2). Rules in RaidDefs.
 	firstJoin: number, -- unix seconds of the first join; drives the first-session shield
-	shieldUntil: number, -- unix seconds; base cannot be raided before this
+	shieldUntil: number, -- unix seconds; raid shield, base cannot be raided before this
 	lastRaidedAt: number, -- unix seconds of the last raid on this base; 0 = never
 }
 
