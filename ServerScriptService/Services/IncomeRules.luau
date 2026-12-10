@@ -37,6 +37,11 @@ function IncomeRules.ratePerSecond(profile: ProfileSchema.Profile): number
 	return rate
 end
 
+-- Uncollected coins after `dt` more seconds of income.
+function IncomeRules.accrue(pending: number, profile: ProfileSchema.Profile, dt: number): number
+	return pending + IncomeRules.ratePerSecond(profile) * dt
+end
+
 -- Whole coins earned while away: the displayed income for the time since the
 -- last save, capped at BaseDefs.OFFLINE_EARNINGS_CAP_SECONDS. `now` is unix
 -- seconds. A profile that was never saved (lastSeen 0) earns nothing.

@@ -87,7 +87,7 @@ local function tick(dt: number)
 	for player, amount in pending do
 		local profile = DataService.getProfile(player)
 		if profile then
-			pending[player] = amount + IncomeRules.ratePerSecond(profile) * dt
+			pending[player] = IncomeRules.accrue(amount, profile, dt)
 		end
 	end
 	updatePadLabels()
