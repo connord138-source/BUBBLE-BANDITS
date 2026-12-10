@@ -192,8 +192,11 @@ on the published place, with Studio data store access on.
 - Server size is still 60 players in the place settings. It should be 8 to
   match the 8 plots. Only Connor can change it, in Studio or on Creator Hub.
 
-### Found during the playtest, not fixed in M1
+### Found during the playtest
 
-- Standing still on the collect pad does not keep collecting: `Touched`
-  fires only on a new contact, so coins pile up again until the player steps
-  off and back on.
+- Fixed after M1 (pad follow-up PR): standing still on the collect pad did not
+  keep collecting, because `Touched` fires only on a new contact. The income
+  tick now also collects for an owner whose character is over their pad.
+  Verified in Play: standing still for 8 s, the coin count rose about 34 a
+  second while the pad stayed at 0; stepping off, the coin count stopped and
+  the pad filled.

@@ -1,6 +1,8 @@
 --!strict
 -- Coin income. Displayed critters earn coins every second into the owner's
--- collect pad. Touching the pad moves those coins into the profile. Coins
+-- collect pad. Stepping onto the pad moves those coins into the profile, and
+-- standing on it keeps collecting every tick (Touched alone fires only on a
+-- new contact, so it would miss a player who stays put). Coins
 -- left on the pad go into the profile when the player leaves, so nothing is
 -- lost. On join, the player gets offline earnings for the time since their
 -- last save, capped at BaseDefs.OFFLINE_EARNINGS_CAP_SECONDS.
@@ -83,6 +85,47 @@ function IncomeService.pending(player: Player): number?
 	return pending[player]
 end
 
+-- True if `position` is over the pad's top surface: inside its footprint
+-- (plus a small margin) and not too far above it. Works for a rotated pad.
+function IncomeService.isOverPad(padCFrame: CFrame, padSize: Vector3, position: Vector3): boolean
+	local localPosition = padCFrame:PointToObjectSpace(position)
+	local halfX = padSize.X / 2 + EconomyConfig.PAD_STAND_MARGIN
+	local halfZ = padSize.Z / 2 + EconomyConfig.PAD_STAND_MARGIN
+	local aboveTop = localPosition.Y - padSize.Y / 2
+	return math.abs(localPosition.X) <= halfX
+		and math.abs(localPosition.Z) <= halfZ
+		and aboveTop >= 0
+		and aboveTop <= EconomyConfig.PAD_STAND_HEIGHT
+end
+
+-- Collects for the player unless they collected within COLLECT_COOLDOWN.
+local function collectWithCooldown(player: Player)
+	local now = os.clock()
+	if now - (lastCollectAt[player] or -math.huge) < EconomyConfig.COLLECT_COOLDOWN then
+		return
+	end
+	lastCollectAt[player] = now
+	IncomeService.collect(player)
+end
+
+-- Collects for each owner whose character is standing on their own pad.
+local function collectForStandingOwners()
+	if plotsFolder == nil then
+		return
+	end
+	for _, plot in plotsFolder:GetChildren() do
+		local owner = ownerOf(plot)
+		local pad = plot:FindFirstChild("CollectPad")
+		local character = owner and owner.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if owner and pad and pad:IsA("BasePart") and root and root:IsA("BasePart") then
+			if IncomeService.isOverPad(pad.CFrame, pad.Size, root.Position) then
+				collectWithCooldown(owner)
+			end
+		end
+	end
+end
+
 local function tick(dt: number)
 	for player, amount in pending do
 		local profile = DataService.getProfile(player)
@@ -90,6 +133,7 @@ local function tick(dt: number)
 			pending[player] = IncomeRules.accrue(amount, profile, dt)
 		end
 	end
+	collectForStandingOwners()
 	updatePadLabels()
 end
 
@@ -99,12 +143,7 @@ local function onPadTouched(plot: Instance, hit: BasePart)
 	if player == nil or ownerOf(plot) ~= player then
 		return
 	end
-	local now = os.clock()
-	if now - (lastCollectAt[player] or -math.huge) < EconomyConfig.COLLECT_COOLDOWN then
-		return
-	end
-	lastCollectAt[player] = now
-	IncomeService.collect(player)
+	collectWithCooldown(player)
 end
 
 local function onProfileLoaded(player: Player, profile: DataService.Profile)
