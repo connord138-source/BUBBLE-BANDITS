@@ -18,13 +18,13 @@ such.
    8 plots. Set the place's maximum players to 8 (Studio's Game Settings or
    Creator Hub; ask Claude Code to look up the current menu path with the MCP
    `http_get` tool). Needed before PR 2.
-2. **Answer the decisions below** before PR 2. PR 1 can start now; its
-   tuning values follow the recommended answers and change in one place if an
-   answer differs.
+2. ~~Answer the decisions below.~~ Done Dec 10, 2026: all six recommended
+   answers accepted.
 
-## Decisions needed before PR 2
+## Decisions
 
-The GDD leaves these open or ambiguous. Each has a recommended answer.
+The GDD leaves these open or ambiguous. **Decided Dec 10, 2026: Connor
+accepted every recommended answer below.** Build to the recommended answers.
 
 1. **Shield vs raid cooldown.** The GDD gives both a 60-second free shield
    after any raid and "at most one raid on a base every 3 minutes". As written
