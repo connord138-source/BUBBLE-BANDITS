@@ -161,6 +161,33 @@ function PlotService.getPlot(player: Player): Model?
 	return plotByPlayer[player]
 end
 
+-- The lowest unlocked pedestal with no critter on it, or nil if all are taken.
+function PlotService.freePedestal(profile: DataService.Profile): number?
+	local taken: { [number]: true } = {}
+	for _, record in profile.critters do
+		if record.pedestal then
+			taken[record.pedestal] = true
+		end
+	end
+	for index = 1, profile.pedestalCount do
+		if not taken[index] then
+			return index
+		end
+	end
+	return nil
+end
+
+-- How many critters are stored in the Vault.
+function PlotService.vaultCount(profile: DataService.Profile): number
+	local count = 0
+	for _, record in profile.critters do
+		if record.pedestal == nil then
+			count += 1
+		end
+	end
+	return count
+end
+
 -- Redraws the player's plot from their profile, e.g. after a critter moves
 -- or a pedestal is bought.
 function PlotService.refresh(player: Player)

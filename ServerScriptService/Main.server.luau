@@ -1,13 +1,21 @@
 --!strict
 -- Server entry point: builds the world, then starts each service once, in order.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Services = script.Parent.Services
 local World = script.Parent.World
 
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local GrayboxBuilder = require(World.GrayboxBuilder)
 local DataService = require(Services.DataService)
 local PlotService = require(Services.PlotService)
+local SpawnService = require(Services.SpawnService)
+local CaptureService = require(Services.CaptureService)
 
+Remotes.init()
 GrayboxBuilder.build()
 DataService.start()
 PlotService.start()
+SpawnService.start()
+CaptureService.start()
