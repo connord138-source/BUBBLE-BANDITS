@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local BaseDefs = require(ReplicatedStorage.Shared.BaseDefs)
+local RaidDefs = require(ReplicatedStorage.Shared.RaidDefs)
 local GrayboxLayout = require(ServerScriptService.World.GrayboxLayout)
 
 return function(t: any)
@@ -114,6 +115,56 @@ return function(t: any)
 			end
 			expect.equal(owned, 1)
 			expect.equal(player:GetAttribute("PlotIndex") ~= nil, true)
+		end
+	end)
+
+	-- One duel arena per slot, with every named point DuelService and the duel client use.
+	t.test("every arena slot has podiums, points, a scoreboard and a camera point", function()
+		local arenas = world:FindFirstChild("Arenas")
+		expect.truthy(arenas)
+		assert(arenas)
+		expect.equal(#arenas:GetChildren(), RaidDefs.ARENA_SLOTS)
+		for slot = 1, RaidDefs.ARENA_SLOTS do
+			local arena = arenas:FindFirstChild("Arena" .. slot)
+			expect.truthy(arena and arena:IsA("Model"))
+			assert(arena)
+			expect.equal(arena:GetAttribute("ArenaSlot"), slot)
+			local platform = arena:FindFirstChild("Platform")
+			local camera = platform and platform:FindFirstChild("CameraPoint")
+			expect.truthy(camera and camera:IsA("Attachment"))
+			for _, name in { "RaiderPodium", "DefenderPodium" } do
+				local podium = arena:FindFirstChild(name)
+				expect.truthy(podium)
+				assert(podium)
+				local stand = podium:FindFirstChild("StandPoint")
+				local bubble = podium:FindFirstChild("BubblePoint")
+				expect.truthy(stand and stand:IsA("Attachment"))
+				expect.truthy(bubble and bubble:IsA("Attachment"))
+			end
+			local gui = arena:FindFirstChild("Scoreboard")
+			gui = gui and gui:FindFirstChild("ScoreGui")
+			expect.truthy(gui and gui:FindFirstChild("RaiderScore") and gui:FindFirstChild("DefenderScore"))
+		end
+	end)
+
+	-- The podiums face each other, and arenas stay off the plots and on the ground.
+	t.test("arenas sit clear of the plots, with podiums facing each other", function()
+		local arenas = world:FindFirstChild("Arenas")
+		assert(arenas)
+		local plotReach = GrayboxLayout.PLOT_RING_RADIUS + GrayboxLayout.PLOT_SIZE * math.sqrt(2) / 2
+		local platform = GrayboxLayout.ARENA_PLATFORM_SIZE
+		local arenaReach = math.sqrt((platform.X / 2) ^ 2 + (platform.Z / 2) ^ 2)
+		for _, arena in arenas:GetChildren() do
+			assert(arena:IsA("Model"))
+			local center = arena:GetPivot().Position
+			expect.truthy(center.Magnitude - arenaReach > plotReach)
+			expect.truthy(math.abs(center.X) + arenaReach < GrayboxLayout.GROUND_SIZE / 2)
+			expect.truthy(math.abs(center.Z) + arenaReach < GrayboxLayout.GROUND_SIZE / 2)
+			local raider = (arena :: any).RaiderPodium.StandPoint.WorldCFrame :: CFrame
+			local defender = (arena :: any).DefenderPodium.StandPoint.WorldCFrame :: CFrame
+			local across = (defender.Position - raider.Position).Unit
+			expect.truthy(raider.LookVector:Dot(across) > 0.99)
+			expect.truthy(defender.LookVector:Dot(-across) > 0.99)
 		end
 	end)
 end

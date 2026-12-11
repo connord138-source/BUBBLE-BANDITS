@@ -69,6 +69,21 @@ return table.freeze({
 	SHIELD_DOME_DIAMETER = 92,
 	SHIELD_DOME_TRANSPARENCY = 0.3,
 
+	-- Duel arenas (one per RaidDefs.ARENA_SLOTS), in the ground's corners: past
+	-- the plot ring and clear of the ground's edge. Arena-local frame: x runs
+	-- from the raider's podium (negative) to the defender's (positive), and
+	-- +z points back toward the Meadow, where the duel camera sits.
+	ARENA_CORNER_OFFSET = 175, -- x and z of each arena centre, from the origin
+	ARENA_PLATFORM_SIZE = Vector3.new(40, 1, 20),
+	ARENA_PODIUM_SIZE = Vector3.new(6, 2, 6),
+	ARENA_PODIUM_X = 15, -- podium centres at -x (raider) and +x (defender)
+	ARENA_BUBBLE_INSET = 3, -- the bubble leaves and arrives this far in front of a podium's centre
+	ARENA_BUBBLE_HEIGHT = 4, -- above the podium top, about chest height
+	ARENA_SCOREBOARD_SIZE = Vector3.new(14, 6, 0.6),
+	ARENA_SCOREBOARD_Z = -8, -- behind the podiums, facing the camera
+	ARENA_SCOREBOARD_HEIGHT = 9, -- centre, above the platform top
+	ARENA_CAMERA_OFFSET = Vector3.new(0, 10, 36), -- duel camera, looking at the bubble's line
+
 	COLORS = table.freeze({
 		Ground = Color3.fromRGB(120, 160, 95),
 		Meadow = Color3.fromRGB(150, 205, 110),
@@ -83,6 +98,10 @@ return table.freeze({
 		PadText = Color3.fromRGB(255, 235, 120),
 		PadTextOutline = Color3.fromRGB(60, 45, 10),
 		ShieldDome = Color3.fromRGB(120, 200, 255),
+		ArenaPlatform = Color3.fromRGB(225, 220, 240),
+		RaiderPodium = Color3.fromRGB(255, 170, 80),
+		DefenderPodium = Color3.fromRGB(110, 170, 255),
+		Scoreboard = Color3.fromRGB(45, 50, 75),
 	}),
 
 	-- Placeholder look for mutated critters until Tripo models land (M3).

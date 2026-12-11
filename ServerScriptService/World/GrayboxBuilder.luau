@@ -20,10 +20,19 @@
 --       Sign.OwnerGui.OwnerLabel             TextLabel showing the owner's name
 --       Critters                             Folder: the owner's displayed critter models
 --       ShieldDome                           only while the base is shielded (setShieldDome)
+--     Arenas.Arena<n>                        Model; attribute ArenaSlot; n = 1..RaidDefs.ARENA_SLOTS
+--       Platform
+--         CameraPoint                        Attachment: the duel camera, looking at the bubble's line
+--       RaiderPodium, DefenderPodium
+--         StandPoint                         Attachment: the player stands here, facing the other podium
+--         BubblePoint                        Attachment: the bubble leaves and arrives here
+--       Scoreboard.ScoreGui                  SurfaceGui facing the camera
+--         RaiderScore, DefenderScore         TextLabels: each side's points (left: raider)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BaseDefs = require(ReplicatedStorage.Shared.BaseDefs)
+local RaidDefs = require(ReplicatedStorage.Shared.RaidDefs)
 local GrayboxLayout = require(script.Parent.GrayboxLayout)
 
 local GrayboxBuilder = {}
@@ -216,6 +225,96 @@ local function buildPlot(index: number, parent: Instance)
 	plot.Parent = parent
 end
 
+-- Arena n sits in a corner of the ground. Its local +z points back toward the
+-- Meadow, so the duel camera looks outward, away from the busy world.
+function GrayboxBuilder.arenaCFrame(slot: number): CFrame
+	local offset = GrayboxLayout.ARENA_CORNER_OFFSET
+	local signX = if slot == 1 or slot == 4 then 1 else -1
+	local signZ = if slot <= 2 then 1 else -1
+	local center = Vector3.new(signX * offset, 0, signZ * offset)
+	return CFrame.lookAt(center, center * 2)
+end
+
+local function scoreLabel(name: string, x: number, color: Color3, parent: Instance)
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.Size = UDim2.fromScale(0.5, 1)
+	label.Position = UDim2.fromScale(x, 0)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = color
+	label.Text = ""
+	label.Parent = parent
+end
+
+local function buildArena(slot: number, parent: Instance)
+	local origin = GrayboxBuilder.arenaCFrame(slot)
+	local platformSize = GrayboxLayout.ARENA_PLATFORM_SIZE
+	local platformTop = platformSize.Y
+
+	local arena = Instance.new("Model")
+	arena.Name = "Arena" .. slot
+	arena:SetAttribute("ArenaSlot", slot)
+
+	local platform = makePart(
+		"Platform",
+		platformSize,
+		origin * CFrame.new(0, platformTop / 2, 0),
+		COLORS.ArenaPlatform,
+		arena
+	)
+	arena.PrimaryPart = platform
+
+	-- Podiums face each other across the platform: raider at -x, defender at +x.
+	local podiumSize = GrayboxLayout.ARENA_PODIUM_SIZE
+	local podiumTop = platformTop + podiumSize.Y
+	local bubbleY = podiumTop + GrayboxLayout.ARENA_BUBBLE_HEIGHT
+	for _, side in { { name = "RaiderPodium", sign = -1, color = COLORS.RaiderPodium }, { name = "DefenderPodium", sign = 1, color = COLORS.DefenderPodium } } do
+		local x = side.sign * GrayboxLayout.ARENA_PODIUM_X
+		local podium = makePart(
+			side.name,
+			podiumSize,
+			origin * CFrame.new(x, platformTop + podiumSize.Y / 2, 0),
+			side.color,
+			arena
+		)
+		local stand = Vector3.new(x, podiumTop, 0)
+		makePoint("StandPoint", podium, origin * CFrame.lookAt(stand, Vector3.new(-x, podiumTop, 0)))
+		local bubbleX = x - side.sign * GrayboxLayout.ARENA_BUBBLE_INSET
+		makePoint("BubblePoint", podium, origin * CFrame.new(bubbleX, bubbleY, 0))
+	end
+
+	local boardSize = GrayboxLayout.ARENA_SCOREBOARD_SIZE
+	local board = makePart(
+		"Scoreboard",
+		boardSize,
+		-- Turned half a turn so its front face looks at the camera.
+		origin
+			* CFrame.new(0, platformTop + GrayboxLayout.ARENA_SCOREBOARD_HEIGHT, GrayboxLayout.ARENA_SCOREBOARD_Z)
+			* CFrame.Angles(0, math.pi, 0),
+		COLORS.Scoreboard,
+		arena
+	)
+	local scoreGui = Instance.new("SurfaceGui")
+	scoreGui.Name = "ScoreGui"
+	scoreGui.Face = Enum.NormalId.Front
+	scoreGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	scoreGui.PixelsPerStud = 40
+	scoreGui.Parent = board
+	scoreLabel("RaiderScore", 0, COLORS.RaiderPodium, scoreGui)
+	scoreLabel("DefenderScore", 0.5, COLORS.DefenderPodium, scoreGui)
+
+	makePoint(
+		"CameraPoint",
+		platform,
+		origin * CFrame.lookAt(GrayboxLayout.ARENA_CAMERA_OFFSET, Vector3.new(0, bubbleY, 0))
+	)
+
+	arena.WorldPivot = origin
+	arena.Parent = parent
+end
+
 -- Builds Workspace.World, replacing any earlier copy. Call once at server start.
 function GrayboxBuilder.build(): Folder
 	local existing = workspace:FindFirstChild(GrayboxLayout.FOLDER_NAME)
@@ -281,6 +380,13 @@ function GrayboxBuilder.build(): Folder
 	plots.Parent = world
 	for index = 1, GrayboxLayout.PLOT_COUNT do
 		buildPlot(index, plots)
+	end
+
+	local arenas = Instance.new("Folder")
+	arenas.Name = "Arenas"
+	arenas.Parent = world
+	for slot = 1, RaidDefs.ARENA_SLOTS do
+		buildArena(slot, arenas)
 	end
 
 	world.Parent = workspace
