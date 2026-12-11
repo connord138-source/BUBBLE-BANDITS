@@ -189,15 +189,86 @@ with no critter duplicated or lost. Show screenshots and the console output.
 
 ## Exit gate
 
-- [ ] 500 simulated duels run with no errors
-- [ ] Steal test shows no duplication and no loss over 100 raids
-- [ ] A two-player raid and duel works in Studio, both outcomes
-- [ ] A Guard Bot duel works for an away owner
-- [ ] Shields and the raid cooldown block raids as decided
-- [ ] Every new remote is validated and rate-limited on the server
-- [ ] All M1 and M2 tests pass
+- [x] 500 simulated duels run with no errors
+- [x] Steal test shows no duplication and no loss over 100 raids
+- [x] A two-player raid and duel works in Studio, both outcomes
+- [x] A Guard Bot duel works for an away owner
+- [x] Shields and the raid cooldown block raids as decided
+- [x] Every new remote is validated and rate-limited on the server
+- [x] All M1 and M2 tests pass
 
 ## Verified / Not verified
 
-(Claude Code fills this in after PR 5. Not expected to be verified in M2: real
-phones, 8 real players on one server, live DataStore load.)
+Checked Dec 11, 2026, on branch `m2-5-tests-playtest`.
+
+### Verified
+
+- **All M1 and M2 tests pass: 115 of 115**, run in Play from the server
+  (`RunTests`).
+- **500 simulated duels through DuelRules, no errors.** Every duel ended with a
+  valid result inside the time cap plus the allowed lag, and every time-cap
+  tie went to the defender.
+
+  | Matchup | Duels | Raider wins | Defender wins | Notes |
+  | --- | --- | --- | --- | --- |
+  | Player vs player, random timing | 200 | 48.5% | 51.5% | 2 time-cap ties, both to the defender; average 14.4 s |
+  | Random player vs Guard Bot, 8 pedestals | 150 | 60.0% | 40.0% | bot returned 65.9% of volleys |
+  | Random player vs Guard Bot, 24 pedestals | 150 | 29.3% | 70.7% | bot returned 84.0% of volleys |
+  | Good player vs Guard Bot, 8 pedestals | 200 (separate case) | 100% | 0% | |
+  | Good player vs Guard Bot, 24 pedestals | 200 (separate case) | 98.5% | 1.5% | |
+
+- **Steal test: 100 raids** between two profiles through
+  `RaidService.moveRecord` (51 stolen, 49 kept). After every raid the total
+  stayed at 20 critters, every uid was unique, no uid was on both profiles, and
+  every pedestal was valid.
+- **Grab validation:** all 512 combinations of the PR 2 grab checks were run,
+  and every combination with a failed check was rejected.
+- **Two-player test in Studio** (Server & Clients, 2 players; Player1 = A,
+  Player2 = B; both profiles seeded with 3 critters). The Studio MCP cannot
+  start a multi-client test, so Claude started it through computer use.
+  1. A raided B (Moss Mouse) and B accepted: both teleported to arena 1, and A
+     won 2-0. Moss Mouse moved to A's pedestal 4, and B's shield dome went up.
+  2. A raided B again during B's shield: refused with the "base shielded"
+     notice, and B got no prompt.
+  3. B raided A (Pebble Pup) and A accepted: A won 0-2 as defender. The critter
+     stayed, the 60-coin bounty was paid (A's coins 22,920 to 22,980), and B
+     got the "shield ended by raid" notice.
+  4. Guard Bot for an away owner: after B's 3-minute shield ran out, A raided B
+     (Clover Fox). B had been idle for more than 120 s, so no prompt was sent:
+     B got "Guard Bot is defending" and the bot figure appeared in the arena.
+     A won 2-0 and Clover Fox moved to A's pedestal 5. No bot figure was left
+     afterwards.
+  5. A second Guard Bot duel happened by chance: B raided A (Bumblebub) and
+     A's Defend prompt showed on screen but expired (5 s) before the click
+     landed. The bot defended for A and lost 2-0, and Bumblebub moved to B's
+     pedestal 1. A then showed a 3-minute shield.
+  6. Stopped the test. The saved data matched the live state: A had seed1-1,
+     seed1-3, seed2-1 and seed2-2; B had seed2-3 and seed1-2. That is 6 critters, all unique (6 at the start). Restarted the
+     2-player test: both profiles loaded the same critters on the same
+     pedestals, and A's shield was still active.
+- **Console:** server and both clients showed only the known Roblox avatar
+  asset warning (`rbxassetid://203785492`). No script errors.
+- **Every new remote is validated and rate-limited:** all 9 ToServer remotes
+  (including GrabCritter, AcceptDefend and ReturnBubble) are connected only
+  through `RemoteGuard.connect`.
+
+### Not verified, and caveats
+
+- **The playtest was driven by Claude.** Grabs were sent as the GrabCritter
+  remote after moving the character next to the pedestal (the server's
+  distance check still ran). Volley returns were sent by a client script timed
+  from VolleyUpdate, not by tapping the bubble. B's first accept was a GUI click
+  on the Defend button through the MCP; the one real mouse click on A's prompt
+  came too late.
+- The Guard Bot never won a live duel (both players tapped perfectly), so a
+  bot win paying the bounty was seen only in unit tests.
+- The 15-minute first-session shield was not tested live (both test profiles
+  were 2 hours old).
+- **Guard Bot tuning is off:** a good player beats it 98.5 to 100% of the time,
+  so it is much weaker than decision 3's "a bit weaker than a good player".
+  Fixing it is a DuelDefs (shared contract) change for its own PR.
+- Coin totals were not checked beyond the bounty.
+- Real phones, touch input, 8 real players on one server and live DataStore
+  load were not tested.
+- Server size is still 60 players in the place settings and should be 8. Only
+  Connor can change it.
