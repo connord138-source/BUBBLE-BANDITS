@@ -1,7 +1,7 @@
 --!strict
--- Minimal HUD, built in code: coin count, a Critters panel (place a critter
--- on a pedestal or store it in the Vault) and an Upgrades panel (launcher
--- levels and pedestals). Laid out at a 1280x720 reference size and scaled to
+-- Minimal HUD, built in code: coin count, a shield timer while your base is
+-- shielded, a Critters panel (place a critter on a pedestal or store it in the
+-- Vault) and an Upgrades panel (launcher levels and pedestals). Laid out at a 1280x720 reference size and scaled to
 -- fit the screen. Everything sits at the edges so the centre stays clear for
 -- the capture ring.
 --
@@ -10,6 +10,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local BaseDefs = require(ReplicatedStorage.Shared.BaseDefs)
 local CritterDefs = require(ReplicatedStorage.Shared.CritterDefs)
@@ -21,6 +22,7 @@ local Strings = require(ReplicatedStorage.Shared.Strings)
 local REFERENCE_SIZE = Vector2.new(1280, 720)
 local MARGIN = 16
 local COIN_PILL_SIZE = Vector2.new(260, 64)
+local SHIELD_PILL_SIZE = Vector2.new(220, 64) -- right of the coin count
 local TAB_BUTTON_SIZE = Vector2.new(180, 72)
 local TAB_GAP = 12
 local PANEL_SIZE = Vector2.new(480, 520) -- right edge; ends above the phone jump button
@@ -40,6 +42,7 @@ local COLORS = {
 	Buy = Color3.fromRGB(90, 190, 110),
 	CannotAfford = Color3.fromRGB(110, 110, 125),
 	Coin = Color3.fromRGB(255, 205, 70),
+	Shield = Color3.fromRGB(120, 200, 255),
 	Text = Color3.fromRGB(255, 255, 255),
 	SubText = Color3.fromRGB(190, 195, 215),
 	TextOutline = Color3.fromRGB(30, 30, 50),
@@ -152,6 +155,38 @@ local coinLabel = label(
 	"0",
 	UDim2.new(1, -(COIN_PILL_SIZE.Y + 16), 1, -16),
 	UDim2.fromOffset(COIN_PILL_SIZE.Y + 4, 8)
+)
+
+-- Shield timer, right of the coin count. Shown only while your base is shielded.
+local shieldPill = Instance.new("Frame")
+shieldPill.Name = "Shield"
+shieldPill.Size = UDim2.fromOffset(SHIELD_PILL_SIZE.X, SHIELD_PILL_SIZE.Y)
+shieldPill.Position = UDim2.fromOffset(MARGIN + COIN_PILL_SIZE.X + TAB_GAP, MARGIN)
+shieldPill.BackgroundColor3 = COLORS.Panel
+shieldPill.BackgroundTransparency = 0.15
+shieldPill.Visible = false
+corner(shieldPill, SHIELD_PILL_SIZE.Y / 2)
+shieldPill.Parent = root
+
+local shieldIcon = Instance.new("Frame")
+shieldIcon.Name = "Icon"
+shieldIcon.Size = UDim2.fromOffset(SHIELD_PILL_SIZE.Y - 16, SHIELD_PILL_SIZE.Y - 16)
+shieldIcon.Position = UDim2.fromOffset(8, 8)
+shieldIcon.BackgroundColor3 = COLORS.Shield
+shieldIcon.BackgroundTransparency = 0.3
+corner(shieldIcon, SHIELD_PILL_SIZE.Y)
+local shieldRim = Instance.new("UIStroke")
+shieldRim.Color = COLORS.Text
+shieldRim.Thickness = 3
+shieldRim.Parent = shieldIcon
+shieldIcon.Parent = shieldPill
+
+local shieldLabel = label(
+	shieldPill,
+	"Time",
+	"",
+	UDim2.new(1, -(SHIELD_PILL_SIZE.Y + 16), 1, -16),
+	UDim2.fromOffset(SHIELD_PILL_SIZE.Y + 4, 8)
 )
 
 -- Panel buttons, under the coin count.
@@ -428,6 +463,29 @@ Remotes.get("CoinsChanged").OnClientEvent:Connect(function(payload: Remotes.Coin
 		coinLabel.Text = Strings.formatCount(current.coins)
 		if openPanel == "Upgrades" then
 			render()
+		end
+	end
+end)
+
+-- Server time your base's shield ends; 0 = no shield.
+local shieldEndsAt = 0
+
+Remotes.get("ShieldChanged").OnClientEvent:Connect(function(payload: Remotes.ShieldChangedPayload)
+	if payload.userId == player.UserId then
+		shieldEndsAt = payload.endsAt
+	end
+end)
+
+RunService.Heartbeat:Connect(function()
+	local remaining = shieldEndsAt - workspace:GetServerTimeNow()
+	local shielded = remaining > 0
+	if shieldPill.Visible ~= shielded then
+		shieldPill.Visible = shielded
+	end
+	if shielded then
+		local text = Strings.format(Strings.Hud.Shield, { time = Strings.formatClock(remaining) })
+		if shieldLabel.Text ~= text then
+			shieldLabel.Text = text
 		end
 	end
 end)

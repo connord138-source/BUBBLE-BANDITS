@@ -4,6 +4,10 @@
 -- unlocked, and places their displayed critters on those pedestals once their
 -- profile has loaded. The player's plot index is set as the Player attribute
 -- "PlotIndex" so the client can find its own plot.
+--
+-- Each displayed critter model is tagged "DisplayedCritter" and has a
+-- ClickDetector, so a rival can tap it to raid (RaidController). The model's
+-- Uid attribute names the critter; the server checks every grab.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +15,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local BaseDefs = require(ReplicatedStorage.Shared.BaseDefs)
 local CritterDefs = require(ReplicatedStorage.Shared.CritterDefs)
+local RaidDefs = require(ReplicatedStorage.Shared.RaidDefs)
 local DataService = require(script.Parent.DataService)
 local RemoteGuard = require(script.Parent.RemoteGuard)
 local SyncService = require(script.Parent.SyncService)
@@ -19,6 +24,8 @@ local GrayboxBuilder = require(ServerScriptService.World.GrayboxBuilder)
 local GrayboxLayout = require(ServerScriptService.World.GrayboxLayout)
 
 local PlotService = {}
+
+PlotService.DISPLAYED_TAG = "DisplayedCritter"
 
 local plotsFolder: Instance? = nil
 local plotByPlayer: { [Player]: Model } = {}
@@ -84,6 +91,11 @@ function PlotService.placeCritters(plot: Model, profile: DataService.Profile)
 		model.Name = record.uid
 		model:SetAttribute("Uid", record.uid)
 		model:SetAttribute("Pedestal", index)
+		model:AddTag(PlotService.DISPLAYED_TAG)
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- reaches clients whole, with its ClickDetector
+		local detector = Instance.new("ClickDetector")
+		detector.MaxActivationDistance = RaidDefs.TAP_DISTANCE
+		detector.Parent = model
 		model:PivotTo((point :: Attachment).WorldCFrame * CFrame.new(0, CritterPlaceholder.standHeight(), 0))
 		model.Parent = folder
 	end
@@ -137,6 +149,7 @@ local function onPlayerRemoving(player: Player)
 	end
 	plotByPlayer[player] = nil
 	getCrittersFolder(plot):ClearAllChildren()
+	GrayboxBuilder.setShieldDome(plot, false)
 	setOwnerName(plot, "")
 	setUnlockedPedestals(plot, BaseDefs.STARTING_PEDESTALS)
 	plot:SetAttribute("OwnerUserId", 0)

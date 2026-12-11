@@ -63,6 +63,12 @@ return table.freeze({
 	SIGN_Z = -30,
 	SIGN_POST_HEIGHT = 3, -- gap between the plot floor and the bottom of the sign
 
+	-- Shield dome over a shielded base: a see-through ball centred on the plot,
+	-- wide enough to cover its corners (64 * sqrt(2) is about 90.5) without
+	-- touching the next plot or the Meadow.
+	SHIELD_DOME_DIAMETER = 92,
+	SHIELD_DOME_TRANSPARENCY = 0.3,
+
 	COLORS = table.freeze({
 		Ground = Color3.fromRGB(120, 160, 95),
 		Meadow = Color3.fromRGB(150, 205, 110),
@@ -76,6 +82,7 @@ return table.freeze({
 		SignText = Color3.fromRGB(255, 255, 255),
 		PadText = Color3.fromRGB(255, 235, 120),
 		PadTextOutline = Color3.fromRGB(60, 45, 10),
+		ShieldDome = Color3.fromRGB(120, 200, 255),
 	}),
 
 	-- Placeholder look for mutated critters until Tripo models land (M3).
