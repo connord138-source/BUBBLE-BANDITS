@@ -4,11 +4,13 @@
 -- A raider taps a critter on a rival's pedestal (GrabCritter). The server runs
 -- every check in RaidRules.checkGrab. If all pass, the raider's own raid shield
 -- ends (decision 5) and the defender gets the Defend! prompt (decision 3). If
--- they accept in time they duel in person; otherwise the Guard Bot does. Either
--- way the duel goes to DuelService through the one starter function it
--- registers with RaidService.setDuelStarter. DuelService calls
--- RaidService.transfer for a raider win and RaidService.finish when the duel is
--- over, which frees both players and shields the defender's base (decision 1).
+-- they accept in time they duel in person; otherwise the Guard Bot does. A
+-- defender who is away from the keyboard (GuardBot.isAway) gets no prompt: the
+-- Guard Bot defends at once. Either way the duel goes to DuelService through
+-- the one starter function it registers with RaidService.setDuelStarter.
+-- DuelService calls RaidService.transfer for a raider win and
+-- RaidService.finish when the duel is over, which frees both players and
+-- shields the defender's base (decision 1).
 --
 -- Both players count as "in a duel" from the grab until finish, so neither can
 -- start or receive another raid meanwhile.
@@ -27,6 +29,7 @@ local CritterDefs = require(ReplicatedStorage.Shared.CritterDefs)
 local RaidDefs = require(ReplicatedStorage.Shared.RaidDefs)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local DataService = require(script.Parent.DataService)
+local GuardBot = require(script.Parent.GuardBot)
 local PlotService = require(script.Parent.PlotService)
 local RaidRules = require(script.Parent.RaidRules)
 local RemoteGuard = require(script.Parent.RemoteGuard)
@@ -340,6 +343,12 @@ local function onGrab(raider: Player, payload: Remotes.GrabCritterPayload)
 	raidById[raid.duelId] = raid
 	raidByPlayer[raider] = raid
 	raidByPlayer[defender] = raid
+
+	-- An away defender would never see the prompt: the bot defends now.
+	if GuardBot.isAway(defender) then
+		handOff(raid, true)
+		return
+	end
 
 	local prompt: Remotes.DefendPromptPayload = {
 		duelId = raid.duelId,

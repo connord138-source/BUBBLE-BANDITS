@@ -20,22 +20,29 @@
 --   * A player who dies or resets stays in the duel. The new character goes
 --     back on the podium, and the clock does not stop.
 --
--- Guard Bot duels arrive in M2 PR 4. Until then they are cancelled.
+-- Guard Bot duels: the defender stays where they are and gets no duel
+-- remotes. The bot's figure stands on the defender's podium, and a GuardBot
+-- hears each VolleyUpdate as it is fired and taps for the defender. A bot win
+-- still pays the defender's bounty. At the end the defender gets a notice
+-- with the result.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local CritterDefs = require(ReplicatedStorage.Shared.CritterDefs)
 local DuelDefs = require(ReplicatedStorage.Shared.DuelDefs)
 local RaidDefs = require(ReplicatedStorage.Shared.RaidDefs)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local DataService = require(script.Parent.DataService)
 local DuelConfig = require(script.Parent.DuelConfig)
 local DuelRules = require(script.Parent.DuelRules)
+local GuardBot = require(script.Parent.GuardBot)
 local RaidService = require(script.Parent.RaidService)
 local RemoteGuard = require(script.Parent.RemoteGuard)
 local SyncService = require(script.Parent.SyncService)
+local GrayboxBuilder = require(ServerScriptService.World.GrayboxBuilder)
 local GrayboxLayout = require(ServerScriptService.World.GrayboxLayout)
 
 type Side = DuelRules.Side
@@ -46,6 +53,7 @@ type Duel = {
 	defender: Player,
 	record: Remotes.CritterRecord,
 	guardBot: boolean,
+	bot: GuardBot.Bot?, -- set in Guard Bot duels
 	slot: number,
 	arena: Model,
 	state: DuelRules.State,
@@ -60,7 +68,6 @@ local started = false
 local duels: { [string]: Duel } = {}
 local duelByPlayer: { [Player]: Duel } = {}
 local slotInUse: { [number]: boolean } = {}
-local warnedNoGuardBot = false
 
 local function serverNow(): number
 	return workspace:GetServerTimeNow()
@@ -72,6 +79,12 @@ end
 
 local function players(duel: Duel): { Player }
 	return { duel.raider, duel.defender }
+end
+
+-- The players standing in the arena: both, or only the raider when the Guard
+-- Bot defends.
+local function arenaPlayers(duel: Duel): { Player }
+	return if duel.guardBot then { duel.raider } else players(duel)
 end
 
 local function sideOf(duel: Duel, player: Player): Side?
@@ -171,11 +184,23 @@ end
 
 -- Reports ----------------------------------------------------------------------
 
-local function fireBoth(duel: Duel, name: Remotes.RemoteName, payload: { [string]: any })
-	for _, player in players(duel) do
+-- Sends a duel remote to every player in the arena.
+local function fireArena(duel: Duel, name: Remotes.RemoteName, payload: { [string]: any })
+	for _, player in arenaPlayers(duel) do
 		if isHere(player) then
 			RemoteGuard.fire(player, name, payload)
 		end
+	end
+end
+
+-- Tells a defender whose Guard Bot duelled for them how it went.
+local function notifyBotResult(duel: Duel, winner: Side)
+	local critter = CritterDefs.CritterById[duel.record.critterId]
+	local name = if critter then critter.displayName else duel.record.critterId
+	if winner == "Defender" then
+		RemoteGuard.notify(duel.defender, "Duel.CritterStays", { critter = name })
+	else
+		RemoteGuard.notify(duel.defender, "Duel.CritterLeft", { critter = name, name = duel.raider.DisplayName })
 	end
 end
 
@@ -199,6 +224,10 @@ local function conclude(duel: Duel, leaver: Player?)
 		return
 	end
 	duel.ending = true
+	local bot = duel.bot
+	if bot then
+		GuardBot.stop(bot)
+	end
 	local state = duel.state
 	local winner = state.winner :: Side
 	local bounty = 0
@@ -219,22 +248,28 @@ local function conclude(duel: Duel, leaver: Player?)
 		defenderPoints = state.defenderPoints,
 		bounty = bounty,
 	}
-	fireBoth(duel, "DuelEnded", ended)
+	fireArena(duel, "DuelEnded", ended)
+	if duel.guardBot and isHere(duel.defender) then
+		notifyBotResult(duel, winner)
+	end
 
 	task.wait(DuelConfig.RESULT_SECONDS)
 
 	for _, connection in duel.connections do
 		connection:Disconnect()
 	end
-	for _, player in players(duel) do
+	for _, player in arenaPlayers(duel) do
 		if isHere(player) then
 			sendBack(duel, player)
 		end
+	end
+	for _, player in players(duel) do
 		if duelByPlayer[player] == duel then
 			duelByPlayer[player] = nil
 		end
 	end
 	setScoreboard(duel, false)
+	GrayboxBuilder.setGuardBot(duel.arena, false)
 	duels[duel.duelId] = nil
 	slotInUse[duel.slot] = nil
 	RaidService.finish(duel.duelId, true)
@@ -251,7 +286,12 @@ local function handleEvents(duel: Duel, events: { DuelRules.Event }, leaver: Pla
 				launchedAt = event.launchedAt :: number,
 				arrivesAt = event.arrivesAt :: number,
 			}
-			fireBoth(duel, "VolleyUpdate", volley)
+			fireArena(duel, "VolleyUpdate", volley)
+			-- The bot hears the flight when the clients do, and from the same payload.
+			local bot = duel.bot
+			if bot then
+				GuardBot.onVolley(bot, volley)
+			end
 		elseif event.kind == "Point" then
 			setScoreboard(duel, true)
 			local point: Remotes.PointScoredPayload = {
@@ -261,7 +301,7 @@ local function handleEvents(duel: Duel, events: { DuelRules.Event }, leaver: Pla
 				raiderPoints = event.raiderPoints,
 				defenderPoints = event.defenderPoints,
 			}
-			fireBoth(duel, "PointScored", point)
+			fireArena(duel, "PointScored", point)
 		elseif event.kind == "Ended" then
 			task.spawn(conclude, duel, leaver)
 		end
@@ -273,14 +313,6 @@ end
 -- Starts a duel for a raid whose defend prompt is over. Registered with
 -- RaidService.setDuelStarter.
 local function run(request: RaidService.DuelRequest)
-	if request.guardBot then
-		if not warnedNoGuardBot then
-			warnedNoGuardBot = true
-			warn("[DuelService] the Guard Bot arrives in M2 PR 4; Guard Bot raids are cancelled until then")
-		end
-		RaidService.finish(request.duelId, false)
-		return
-	end
 	if not isHere(request.raider) or not isHere(request.defender) then
 		RaidService.finish(request.duelId, false)
 		return
@@ -298,6 +330,7 @@ local function run(request: RaidService.DuelRequest)
 		defender = request.defender,
 		record = table.clone(request.record),
 		guardBot = request.guardBot,
+		bot = nil,
 		slot = slot,
 		arena = arena,
 		state = DuelRules.new(serverNow() + DuelDefs.COUNTDOWN_SECONDS),
@@ -309,7 +342,7 @@ local function run(request: RaidService.DuelRequest)
 	duelByPlayer[duel.raider] = duel
 	duelByPlayer[duel.defender] = duel
 
-	for _, player in players(duel) do
+	for _, player in arenaPlayers(duel) do
 		local root = rootOf(player.Character)
 		if root then
 			duel.returnTo[player] = root.CFrame
@@ -326,9 +359,19 @@ local function run(request: RaidService.DuelRequest)
 			end)
 		)
 	end
+	if duel.guardBot then
+		local profile = DataService.getProfile(duel.defender)
+		local pedestalCount = if profile then profile.pedestalCount else 0
+		duel.bot = GuardBot.new(pedestalCount, function(tapAt: number)
+			if duels[duel.duelId] == duel and not duel.ending then
+				handleEvents(duel, DuelRules.tap(duel.state, "Defender", tapAt))
+			end
+		end)
+		GrayboxBuilder.setGuardBot(arena, true)
+	end
 	setScoreboard(duel, true)
 
-	for _, player in players(duel) do
+	for _, player in arenaPlayers(duel) do
 		local payload: Remotes.DuelStartedPayload = {
 			duelId = duel.duelId,
 			side = sideOf(duel, player) :: Side,

@@ -1,7 +1,9 @@
 --!strict
 -- The only way services listen to client remotes. Every ToServer remote gets
 -- its per-player rate limit and payload check from Remotes.Definitions before
--- the handler runs. Also sends ToClient remotes and notices.
+-- the handler runs. Also sends ToClient remotes and notices, and records when
+-- each player last sent an accepted request (GuardBot uses it to tell who is
+-- away from the keyboard).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -48,13 +50,21 @@ end
 
 local limiters: { RateLimiter } = {}
 local tooFastLimiter = RemoteGuard.newRateLimiter(1, 2)
+local lastRequestAt: { [Player]: number } = {}
 
 Players.PlayerRemoving:Connect(function(player)
 	for _, limiter in limiters do
 		limiter:forget(player)
 	end
 	tooFastLimiter:forget(player)
+	lastRequestAt[player] = nil
 end)
+
+-- os.clock() time of the player's last request that passed its checks, or nil
+-- if they have sent none.
+function RemoteGuard.lastRequestAt(player: Player): number?
+	return lastRequestAt[player]
+end
 
 -- Sends a ToClient remote to one player.
 function RemoteGuard.fire(player: Player, name: Remotes.RemoteName, payload: { [string]: any })
@@ -87,6 +97,7 @@ function RemoteGuard.connect(name: Remotes.RemoteName, handler: (player: Player,
 		if not validate(payload) then
 			return
 		end
+		lastRequestAt[player] = os.clock()
 		handler(player, payload)
 	end)
 end

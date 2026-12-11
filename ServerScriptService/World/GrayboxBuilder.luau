@@ -26,6 +26,7 @@
 --       RaiderPodium, DefenderPodium
 --         StandPoint                         Attachment: the player stands here, facing the other podium
 --         BubblePoint                        Attachment: the bubble leaves and arrives here
+--       GuardBot                             Model on DefenderPodium, only during a Guard Bot duel (setGuardBot)
 --       Scoreboard.ScoreGui                  SurfaceGui facing the camera
 --         RaiderScore, DefenderScore         TextLabels: each side's points (left: raider)
 
@@ -313,6 +314,45 @@ local function buildArena(slot: number, parent: Instance)
 
 	arena.WorldPivot = origin
 	arena.Parent = parent
+end
+
+-- Shows or removes the Guard Bot's figure on an arena's defender podium,
+-- standing on its StandPoint and facing the raider.
+function GrayboxBuilder.setGuardBot(arena: Model, shown: boolean)
+	local existing = arena:FindFirstChild("GuardBot")
+	if not shown then
+		if existing then
+			existing:Destroy()
+		end
+		return
+	end
+	local podium = arena:FindFirstChild("DefenderPodium")
+	local stand = podium and podium:FindFirstChild("StandPoint")
+	if existing or not (stand and stand:IsA("Attachment")) then
+		return
+	end
+	local bodySize = GrayboxLayout.GUARD_BOT_BODY_SIZE
+	local headDiameter = GrayboxLayout.GUARD_BOT_HEAD_DIAMETER
+	local base = stand.WorldCFrame
+
+	local bot = Instance.new("Model")
+	bot.Name = "GuardBot"
+	local body = makePart("Body", bodySize, base * CFrame.new(0, bodySize.Y / 2, 0), COLORS.GuardBotBody, bot)
+	local headCFrame = base * CFrame.new(0, bodySize.Y + headDiameter / 2, 0)
+	local head = makePart("Head", Vector3.one * headDiameter, headCFrame, COLORS.GuardBotBody, bot)
+	head.Shape = Enum.PartType.Ball
+	-- The StandPoint looks at the raider (-z), so the visor goes on the head's front.
+	local visorSize = GrayboxLayout.GUARD_BOT_VISOR_SIZE
+	makePart("Visor", visorSize, headCFrame * CFrame.new(0, 0, -headDiameter / 2), COLORS.GuardBotVisor, bot)
+	for _, part in bot:GetChildren() do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+		end
+	end
+	bot.PrimaryPart = body
+	bot.Parent = arena
 end
 
 -- Builds Workspace.World, replacing any earlier copy. Call once at server start.

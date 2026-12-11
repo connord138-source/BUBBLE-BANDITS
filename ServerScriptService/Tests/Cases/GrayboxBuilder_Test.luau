@@ -10,6 +10,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local BaseDefs = require(ReplicatedStorage.Shared.BaseDefs)
 local RaidDefs = require(ReplicatedStorage.Shared.RaidDefs)
+local GrayboxBuilder = require(ServerScriptService.World.GrayboxBuilder)
 local GrayboxLayout = require(ServerScriptService.World.GrayboxLayout)
 
 return function(t: any)
@@ -166,5 +167,45 @@ return function(t: any)
 			expect.truthy(raider.LookVector:Dot(across) > 0.99)
 			expect.truthy(defender.LookVector:Dot(-across) > 0.99)
 		end
+	end)
+
+	-- The Guard Bot's figure appears on the defender's podium, facing the raider,
+	-- and goes away again. Uses a copy of an arena so live duels are untouched.
+	t.test("the Guard Bot figure stands on the defender podium, facing the raider", function()
+		local arenas = world:FindFirstChild("Arenas")
+		local live = arenas and arenas:FindFirstChild("Arena1")
+		assert(live and live:IsA("Model"))
+		local arena = live:Clone()
+		local existing = arena:FindFirstChild("GuardBot")
+		if existing then
+			existing:Destroy()
+		end
+		GrayboxBuilder.setGuardBot(arena, true)
+		GrayboxBuilder.setGuardBot(arena, true)
+		local bots = 0
+		for _, child in arena:GetChildren() do
+			if child.Name == "GuardBot" then
+				bots += 1
+			end
+		end
+		expect.equal(bots, 1)
+		local bot = arena:FindFirstChild("GuardBot") :: Model
+		local stand = (arena :: any).DefenderPodium.StandPoint.WorldCFrame :: CFrame
+		local raider = (arena :: any).RaiderPodium.StandPoint.WorldCFrame :: CFrame
+		local body = bot:FindFirstChild("Body") :: BasePart
+		local visor = bot:FindFirstChild("Visor") :: BasePart
+		expect.truthy(math.abs(body.Position.Y - body.Size.Y / 2 - stand.Position.Y) < 1e-3)
+		expect.truthy((Vector3.new(body.Position.X, 0, body.Position.Z) - Vector3.new(stand.Position.X, 0, stand.Position.Z)).Magnitude < 1e-3)
+		-- The visor is on the raider's side of the head.
+		local head = bot:FindFirstChild("Head") :: BasePart
+		expect.truthy((visor.Position - raider.Position).Magnitude < (head.Position - raider.Position).Magnitude)
+		for _, part in bot:GetDescendants() do
+			if part:IsA("BasePart") then
+				expect.falsy(part.CanCollide)
+			end
+		end
+		GrayboxBuilder.setGuardBot(arena, false)
+		expect.equal(arena:FindFirstChild("GuardBot"), nil)
+		arena:Destroy()
 	end)
 end
