@@ -1,9 +1,9 @@
 --!strict
 -- Minimal HUD, built in code: coin count, a shield timer while your base is
 -- shielded, a Critters panel (place a critter on a pedestal or store it in the
--- Vault) and an Upgrades panel (launcher levels and pedestals). Laid out at a 1280x720 reference size and scaled to
--- fit the screen. Everything sits at the edges so the centre stays clear for
--- the capture ring.
+-- Vault) and an Upgrades panel (launcher levels and pedestals). Laid out at a
+-- 1280x720 reference size and scaled to fit the screen. Everything sits at the
+-- edges so the centre stays clear for the capture ring.
 --
 -- The client only shows what the server reports and sends intents. The
 -- server checks every price, coin count and move.
