@@ -243,9 +243,10 @@ Checked Dec 11, 2026, on branch `m2-5-tests-playtest`.
      landed. The bot defended for A and lost 2-0, and Bumblebub moved to B's
      pedestal 1. A then showed a 3-minute shield.
   6. Stopped the test. The saved data matched the live state: A had seed1-1,
-     seed1-3, seed2-1 and seed2-2; B had seed2-3 and seed1-2. That is 6 critters, all unique (6 at the start). Restarted the
-     2-player test: both profiles loaded the same critters on the same
-     pedestals, and A's shield was still active.
+     seed1-3, seed2-1 and seed2-2; B had seed2-3 and seed1-2. That is 6
+     critters, all unique (6 at the start). Restarted the 2-player test: both
+     profiles loaded the same critters on the same pedestals, and A's shield
+     was still active.
 - **Console:** server and both clients showed only the known Roblox avatar
   asset warning (`rbxassetid://203785492`). No script errors.
 - **Every new remote is validated and rate-limited:** all 9 ToServer remotes
