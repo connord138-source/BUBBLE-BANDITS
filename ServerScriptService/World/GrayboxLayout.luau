@@ -84,6 +84,12 @@ return table.freeze({
 	ARENA_SCOREBOARD_HEIGHT = 9, -- centre, above the platform top
 	ARENA_CAMERA_OFFSET = Vector3.new(0, 10, 36), -- duel camera, looking at the bubble's line
 
+	-- The Guard Bot's graybox figure, on the defender's podium during a Guard
+	-- Bot duel: a body block, a round head and a visor facing the raider.
+	GUARD_BOT_BODY_SIZE = Vector3.new(2.6, 3, 1.6),
+	GUARD_BOT_HEAD_DIAMETER = 2.2,
+	GUARD_BOT_VISOR_SIZE = Vector3.new(1.6, 0.6, 0.3),
+
 	COLORS = table.freeze({
 		Ground = Color3.fromRGB(120, 160, 95),
 		Meadow = Color3.fromRGB(150, 205, 110),
@@ -102,6 +108,8 @@ return table.freeze({
 		RaiderPodium = Color3.fromRGB(255, 170, 80),
 		DefenderPodium = Color3.fromRGB(110, 170, 255),
 		Scoreboard = Color3.fromRGB(45, 50, 75),
+		GuardBotBody = Color3.fromRGB(150, 225, 210),
+		GuardBotVisor = Color3.fromRGB(60, 70, 110),
 	}),
 
 	-- Placeholder look for mutated critters until Tripo models land (M3).
