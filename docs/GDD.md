@@ -190,7 +190,7 @@ critters, 4 launchers, 5 base pieces and 5 Meadow props.
 | --- | --- | --- | --- |
 | Critters | 12 for the first art pass (4 Common, 3 Uncommon, 2 Rare, 1 Epic, 1 Legendary, 1 Mythic), 30 at launch | 30 | 3,000 |
 | Launchers | Starter bubble wand and 3 upgrade tiers | 4 | 4,000 |
-| Base kit | Pedestal, Vault, collect pad, plot sign, fence segment | 5 | 3,000 to 5,000 |
+| Base kit | Pedestal, Vault, collect pad, plot sign, fence segment | 5 | Pedestal 600, fence segment 300, collect pad 1,000, plot sign 1,500, Vault 3,000 |
 | Meadow props | 2 trees, 2 rocks, mushrooms, log, flower patch, pond edge | 8 | 3,000 |
 | Reef props | 2 corals, shells, kelp, rock arch, sand mound | 6 | 3,000 |
 | Duel arena | Platform, podium, scoreboard frame | 3 | 6,000 |
@@ -200,7 +200,10 @@ critters, 4 launchers, 5 base pieces and 5 Meadow props.
   friendly eyes, soft pastel colors, stylized hand-painted game asset, single
   object, no text`.
 - **Triangle budget:** at most 150,000 visible triangles on a phone. Critters
-  stay at 3,000 faces because 20 or more are on screen at once.
+  stay at 3,000 faces because 20 or more are on screen at once. Pieces repeated
+  many times per plot (pedestals, fence segments) get much lower limits: a full
+  base shows 24 pedestals and 24 critters. Every MeshPart uses
+  `RenderFidelity = Automatic`.
 - **Animation:** critters are static meshes moved by code (bob, hop, squash).
   No skeletal rigs at launch.
 - **Batching:** generate 3 critters first, import them, check scale, orientation
@@ -215,7 +218,7 @@ critters, 4 launchers, 5 base pieces and 5 Meadow props.
 | Currency and stat icons | 6 | Same template |
 | Duel emotes | 8 | Same template |
 | Rarity frames | 7 | Drawn by script, uploaded as images |
-| UI kit | Panels, buttons, tabs, slots | Nine-slice images drawn by script |
+| UI kit | Panels, buttons, tabs, slots | Built in code (UICorner, UIStroke, UIGradient, UIPadding). Images only for a look code cannot make |
 | Store art | 1 icon, 3 thumbnails | In-game screenshots plus title treatment |
 
 ### Effects and audio
