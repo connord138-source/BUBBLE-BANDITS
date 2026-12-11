@@ -19,6 +19,7 @@
 --         PadGui.PadLabel                    TextLabel showing the owner's uncollected coins
 --       Sign.OwnerGui.OwnerLabel             TextLabel showing the owner's name
 --       Critters                             Folder: the owner's displayed critter models
+--       ShieldDome                           only while the base is shielded (setShieldDome)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -64,6 +65,30 @@ function GrayboxBuilder.setPedestalUnlocked(pedestal: BasePart, unlocked: boolea
 	pedestal:SetAttribute("Unlocked", unlocked)
 	pedestal.Color = if unlocked then COLORS.Pedestal else COLORS.PedestalLocked
 	pedestal.Transparency = if unlocked then 0 else GrayboxLayout.PEDESTAL_LOCKED_TRANSPARENCY
+end
+
+-- Shows or hides the see-through dome over a shielded base. Used by RaidService.
+-- The dome is only a visual: players, taps and the camera pass through it.
+function GrayboxBuilder.setShieldDome(plot: Model, shown: boolean)
+	local dome = plot:FindFirstChild("ShieldDome")
+	if not shown then
+		if dome then
+			dome:Destroy()
+		end
+		return
+	end
+	if dome then
+		return
+	end
+	local diameter = GrayboxLayout.SHIELD_DOME_DIAMETER
+	local ball = makePart("ShieldDome", Vector3.one * diameter, plot:GetPivot(), COLORS.ShieldDome, plot)
+	ball.Shape = Enum.PartType.Ball
+	ball.Material = Enum.Material.ForceField
+	ball.Transparency = GrayboxLayout.SHIELD_DOME_TRANSPARENCY
+	ball.CanCollide = false
+	ball.CanTouch = false
+	ball.CanQuery = false
+	ball.CastShadow = false
 end
 
 -- Plot n sits on the ring, facing the Meadow.
