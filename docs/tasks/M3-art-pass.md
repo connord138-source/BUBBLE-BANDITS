@@ -33,8 +33,8 @@ first-pass value, marked as such.
 
 ## Decisions
 
-The GDD leaves these open or ambiguous. Recommended answers are marked. Build
-to them only once Connor has answered.
+The GDD leaves these open or ambiguous. **Decided Dec 11, 2026: Connor
+accepted every recommended answer below.** Build to the recommended answers.
 
 1. **Tripo model version.** The M0 price table (Skill 0.1.9, estimates):
    HD v3.5 is 40 credits with a 2K texture; Smart Mesh P1 is 45. Both accept a
@@ -56,16 +56,16 @@ to them only once Connor has answered.
    1,000, plot sign 1,500, Vault 3,000. Critters stay at 3,000, as the GDD
    says. Launchers stay at 4,000. Every MeshPart uses
    `RenderFidelity = Automatic`, so distant meshes drop detail. PR 7 measures
-   the real number. This changes the GDD's base-kit row: if accepted, a GDD
-   pull request comes first, with nothing else in it.
+   the real number. The GDD's base-kit row and triangle-budget note were
+   updated to match, in the same pull request as this decision record.
 4. **UI kit source.** The GDD says nine-slice images drawn by script and
    uploaded. Uploaded images are permanent, go through moderation, and are not
    in git.
    *Recommended:* build the kit in code: frames with UICorner, UIStroke,
    UIGradient and UIPadding, in one shared style module. That keeps it all in
    git with no uploads. Use images only for a look code cannot make, and ask
-   before each upload. This changes the GDD's 2D table: if accepted, a GDD
-   pull request comes first.
+   before each upload. The GDD's 2D table was updated to match, in the same
+   pull request as this decision record.
 5. **Which launcher model a player holds.** There are 4 launcher models, but
    LauncherDefs has 4 separate stats (Range, Reload, Power, Luck), each with
    its own level. Nothing says which tier of wand to show.
@@ -140,8 +140,7 @@ them.
 
 ## Pull requests, in order
 
-One at a time. Paste the diff, wait for review, merge, then start the next. A
-GDD pull request from decision 3 or 4 goes before PR 1.
+One at a time. Paste the diff, wait for review, merge, then start the next.
 
 ### PR 1 — Shared contract: AssetDefs
 
